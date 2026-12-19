@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- Properties common to the projects of Modomium.sln (Modomium/, Modomium.Loader/, Modomium.Updater/, Modomium.Tests/). -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>10</LangVersion>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NU1900: an unreachable NuGet vulnerability audit must not block the build -->
+    <WarningsNotAsErrors>NU1900</WarningsNotAsErrors>
+    <!-- Game DLLs: can be overridden (build.sh mounts the game folder on /game/Managed) -->
+    <ValheimManaged Condition="'$(ValheimManaged)' == ''">/game/Managed</ValheimManaged>
+    <!-- The SDK reads .git by default: it writes the remote URL in the .pdb (Source Link) and the commit id in the
+         version of every DLL. Both would describe the build machine's repository, not the published one. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RestoreAdditionalProjectSources>https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+</Project>

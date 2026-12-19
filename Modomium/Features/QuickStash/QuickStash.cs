@@ -1,0 +1,141 @@
+using System.Collections.Generic;
+using Modomium.Features.CraftFromChests;
+using UnityEngine;
+
+namespace Modomium.Features.QuickStash
+{
+    /// <summary>
+    /// Stashing an item of the open inventory into the nearby chests that already hold some: split from nearest to
+    /// farthest among <see cref="NearbyChests"/> (each gets what fits, the rest stays in the inventory), transfer through
+    /// <c>Inventory.AddItem(ItemData)</c> (the slot is then chosen by ChestFill), a reverse flight from the inventory slot
+    /// to each chest (ItemFlight). We only write to a chest we own: otherwise its ownership is requested and its share
+    /// waits (<see cref="QuickStashQueue"/>).
+    /// </summary>
+    internal static class QuickStash
+    {
+        public static bool Active() =>
+            QuickStashConfig.Enabled.Value && Player.m_localPlayer != null && !Player.m_localPlayer.IsTeleporting();
+
+        /// <summary>
+        /// Stores <paramref name="amount"/> of <paramref name="item"/> (taken from <paramref name="source"/>) in the chosen
+        /// chests, each share at once if the chest is ours, otherwise once its ownership is received; true if the click is
+        /// handled, false if no chest fits or every transfer fails (nothing moved).
+        /// </summary>
+        public static bool TryStash(InventoryGui gui, Inventory source, ItemDrop.ItemData item, int amount)
+        {
+            Player player = Player.m_localPlayer;
+            if (source == null || item == null || amount <= 0 || !source.ContainsItem(item)) return false;
+            if (QuickStashQueue.Contains(item)) return true;
+            int handled = 0;
+            foreach (KeyValuePair<Container, int> part in Plan(player, source, item, amount))
+            {
+                Container chest = part.Key;
+                if (!chest.m_nview.IsOwner()) QuickStashQueue.Enqueue(source, item, part.Value, chest);
+                else if (!Stash(gui, source, item, part.Value, chest)) continue;
+                handled += part.Value;
+            }
+            if (handled == 0) return false;
+            if (handled < amount)
+            {
+                Plugin.Log.LogInfo($"QuickStash: chests full, {amount - handled} × {Name(item)} left in the inventory");
+                Full();
+            }
+            return true;
+        }
+
+        /// <summary>Transfer to a chest we own, vanilla effect and flight; false if the transfer fails (nothing moved).</summary>
+        internal static bool Stash(InventoryGui gui, Inventory source, ItemDrop.ItemData item, int amount, Container chest)
+        {
+            Player player = Player.m_localPlayer;
+            Vector3 from = InventoryGui.IsVisible() ? CellWorldPoint(gui, source, item, player) : player.GetCenterPoint();
+            if (source == player.GetInventory() && amount >= item.m_stack)
+            {
+                player.RemoveEquipAction(item);
+                player.UnequipItem(item);
+            }
+            if (!Transfer(chest.GetInventory(), source, item, amount)) return false;
+            float distance = Vector3.Distance(player.transform.position, chest.transform.position);
+            Plugin.Log.LogInfo($"QuickStash: {amount} × {Name(item)} → {chest.m_name} at {distance:0.0} m");
+            gui.m_moveItemEffects.Create(gui.transform.position, Quaternion.identity);
+            ItemDrop prefab = item.m_dropPrefab != null ? item.m_dropPrefab.GetComponent<ItemDrop>() : null;
+            if (prefab == null) return true;
+            ItemFlight.ItemFlight.LaunchToChest(prefab, amount, from, chest);
+            ItemFlight.FlightBroadcast.SendToChest(player, prefab, amount, chest);
+            return true;
+        }
+
+        /// <summary>
+        /// Shares of the stack per chest: chests already holding the item (source inventory excluded), nearest first, each
+        /// with what fits; the sum may be less than <paramref name="amount"/>.
+        /// </summary>
+        private static List<KeyValuePair<Container, int>> Plan(Player player, Inventory source, ItemDrop.ItemData item, int amount)
+        {
+            var plan = new List<KeyValuePair<Container, int>>();
+            foreach (Container chest in NearbyChests.Find(player.transform.position))
+            {
+                if (amount <= 0) break;
+                Inventory inventory = chest.GetInventory();
+                if (inventory == source || !inventory.ContainsItemByName(item.m_shared.m_name)) continue;
+                int part = Mathf.Min(amount, Room(inventory, item));
+                if (part <= 0) continue;
+                plan.Add(new KeyValuePair<Container, int>(chest, part));
+                amount -= part;
+            }
+            return plan;
+        }
+
+        /// <summary>
+        /// How many <paramref name="item"/> the inventory can still receive through <c>AddItem</c>: empty slots plus free
+        /// room in stacks of the same name, quality and world level (<c>CanAddItem</c> ignores quality and may
+        /// overestimate: an add interrupted halfway would duplicate the part already stacked).
+        /// </summary>
+        internal static int Room(Inventory inventory, ItemDrop.ItemData item)
+        {
+            int max = item.m_shared.m_maxStackSize;
+            int room = inventory.GetEmptySlots() * max;
+            foreach (ItemDrop.ItemData other in inventory.GetAllItems())
+            {
+                if (other.m_shared.m_name == item.m_shared.m_name && other.m_quality == item.m_quality
+                    && other.m_worldLevel == item.m_worldLevel)
+                    room += Mathf.Max(0, max - other.m_stack);
+            }
+            return room;
+        }
+
+        internal static void Full() => Player.m_localPlayer.Message(MessageHud.MessageType.Center, "$msg_itsfull");
+
+        internal static string Name(ItemDrop.ItemData item) => Localization.instance.Localize(item.m_shared.m_name);
+
+        /// <summary>
+        /// Whole stack: vanilla <c>MoveItemToThis</c> (the item changes inventory); part of a stack: clone added to the
+        /// chest, and only then removed from the source. No loss: a refused add leaves the source intact.
+        /// </summary>
+        private static bool Transfer(Inventory chest, Inventory source, ItemDrop.ItemData item, int amount)
+        {
+            if (amount >= item.m_stack)
+            {
+                chest.MoveItemToThis(source, item);
+                return !source.ContainsItem(item);
+            }
+            ItemDrop.ItemData part = item.Clone();
+            part.m_stack = amount;
+            if (!chest.AddItem(part)) return false;
+            return source.RemoveItem(item, amount);
+        }
+
+        /// <summary>World point 1 m in front of the camera, under the item's inventory slot; otherwise the player's center.</summary>
+        private static Vector3 CellWorldPoint(InventoryGui gui, Inventory source, ItemDrop.ItemData item, Player player)
+        {
+            InventoryGrid grid = source == player.GetInventory() ? gui.m_playerGrid : gui.m_containerGrid;
+            Camera camera = GameCamera.instance != null ? GameCamera.instance.m_camera : null;
+            if (grid == null || camera == null) return player.GetCenterPoint();
+            InventoryElement element = grid.GetElement(item.m_gridPos.x, item.m_gridPos.y, grid.m_width);
+            var rect = element != null ? element.transform as RectTransform : null;
+            if (rect == null) return player.GetCenterPoint();
+            Canvas canvas = rect.GetComponentInParent<Canvas>();
+            Camera uiCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(uiCamera, rect.TransformPoint(rect.rect.center));
+            return camera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, 1f));
+        }
+    }
+}

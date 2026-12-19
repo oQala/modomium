@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Loader (BepInEx/plugins/Modomium/Modomium.dll): the only plugin BepInEx sees, it loads Modomium.Core.dll from
+       its bytes and can hot-reload it (update at the main menu, dev mode). Fixed version: loaded, hence locked on
+       Windows, it is only replaced by the patcher at the next launch; its contract with the core
+       (Modomium.Plugin.Load / Unload) must stay compatible both ways.
+       Common properties: ../Directory.Build.props -->
+  <PropertyGroup>
+    <AssemblyName>Modomium</AssemblyName>
+    <RootNamespace>Modomium.Loader</RootNamespace>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BepInEx; Mono.Cecil (renaming of the loaded assembly) comes as a dependency -->
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UnityEngine.dll facade: BepInEx.Core references MonoBehaviour there (forwarded to CoreModule) -->
+    <Reference Include="UnityEngine">
+      <HintPath>$(ValheimManaged)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- F6 key of the dev mode -->
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(ValheimManaged)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="netstandard">
+      <HintPath>$(ValheimManaged)/netstandard.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

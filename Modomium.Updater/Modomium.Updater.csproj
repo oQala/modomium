@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- BepInEx patcher (BepInEx/patchers/Modomium.Updater.dll): installs the update prepared by the mod's Updater
+       feature before the loader Modomium.dll is loaded. Fixed version: it cannot update itself (loaded, hence locked
+       on Windows); the .bat installer takes care of it if it ever has to change.
+       Common properties: ../Directory.Build.props -->
+  <PropertyGroup>
+    <AssemblyName>Modomium.Updater</AssemblyName>
+    <RootNamespace>Modomium.Updater</RootNamespace>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- BepInEx.Paths, BepInEx.Logging; Mono.Cecil (AssemblyDefinition of the Patch signature) comes as a dependency -->
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

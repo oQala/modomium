@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the mod's pure logic (no Unity nor Valheim), run by the solution build: the build fails if a test
+       fails. Targets net8.0 (the container's SDK) and not net48, which does not run on Linux.
+       Common properties: ../Directory.Build.props -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Modomium.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Modomium/Features/ChestFill/StackGrouping.cs" Link="ChestFill/StackGrouping.cs" />
+    <Compile Include="../Modomium/Features/PickupFilter/PickupFilterList.cs" Link="PickupFilter/PickupFilterList.cs" />
+    <Compile Include="../Modomium/Features/SlopeWalk/SlopeSlowdown.cs" Link="SlopeWalk/SlopeSlowdown.cs" />
+    <Compile Include="../Modomium/Features/SharedSleep/SleepQuorum.cs" Link="SharedSleep/SleepQuorum.cs" />
+    <Compile Include="../Modomium/Json/MiniJson.cs" Link="Json/MiniJson.cs" />
+    <Compile Include="../Modomium/I18n/LangTable.cs" Link="I18n/LangTable.cs" />
+    <Compile Include="../Modomium/I18n/NumberFormat.cs" Link="I18n/NumberFormat.cs" />
+    <Compile Include="../Modomium/Features/Updater/ChangelogFormatter.cs" Link="Updater/ChangelogFormatter.cs" />
+    <Compile Include="../Modomium/Features/Updater/ReleaseNotes.cs" Link="Updater/ReleaseNotes.cs" />
+    <Compile Include="../Modomium/Features/Updater/UpdateFloor.cs" Link="Updater/UpdateFloor.cs" />
+    <Compile Include="../Modomium/Features/ItemFlight/FlightLimits.cs" Link="ItemFlight/FlightLimits.cs" />
+    <Compile Include="../Modomium/Features/LoadingArt/LoadingArtImages.cs" Link="LoadingArt/LoadingArtImages.cs" />
+    <Compile Include="../Modomium/Features/PasswordReveal/PasswordAttempt.cs" Link="PasswordReveal/PasswordAttempt.cs" />
+    <Compile Include="../Modomium/Features/ServerWake/NodecraftLink.cs" Link="ServerWake/NodecraftLink.cs" />
+    <Compile Include="../Modomium/Features/ServerWake/NodecraftStatus.cs" Link="ServerWake/NodecraftStatus.cs" />
+    <Compile Include="../Modomium/Features/ServerWake/NodecraftHttp.cs" Link="ServerWake/NodecraftHttp.cs" />
+    <Compile Include="../Modomium/Features/ServerWake/NodecraftThrottle.cs" Link="ServerWake/NodecraftThrottle.cs" />
+    <Compile Include="../Modomium/Features/ServerWake/ServerLink.cs" Link="ServerWake/ServerLink.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/Window/WindowMath.cs" Link="VrWindow/Window/WindowMath.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/Window/WindowShot.cs" Link="VrWindow/Window/WindowShot.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/VrAutoStart.cs" Link="VrWindow/VrAutoStart.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/Eyes/EffectKeyList.cs" Link="VrWindow/Eyes/EffectKeyList.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/Diagnostics/AoMeasures.cs" Link="VrWindow/Diagnostics/AoMeasures.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/OpenXr/XrTypes.cs" Link="VrWindow/OpenXr/XrTypes.cs" />
+    <Compile Include="../Modomium/Features/VrWindow/OpenXr/XrPoseMath.cs" Link="VrWindow/OpenXr/XrPoseMath.cs" />
+    <Compile Include="../Modomium/Perf/DurationSamples.cs" Link="Perf/DurationSamples.cs" />
+    <Compile Include="../Modomium/Features/PerfBench/LoopAttribution.cs" Link="PerfBench/LoopAttribution.cs" />
+    <Compile Include="../Modomium/Features/PerfBench/CameraTimeline.cs" Link="PerfBench/CameraTimeline.cs" />
+    <Compile Include="../Modomium/Features/PerfBench/LoopLabels.cs" Link="PerfBench/LoopLabels.cs" />
+    <Compile Include="../Modomium/Features/PerfBench/BenchPlan.cs" Link="PerfBench/BenchPlan.cs" />
+    <Compile Include="../Modomium/Features/PerfBench/CutStats.cs" Link="PerfBench/CutStats.cs" />
+    <Compile Include="../Modomium/Features/PerfBench/CsvTable.cs" Link="PerfBench/CsvTable.cs" />
+  </ItemGroup>
+
+  <Target Name="RunTests" AfterTargets="Build">
+    <Exec Command="dotnet &quot;$(TargetPath)&quot;" />
+  </Target>
+
+</Project>

@@ -1,0 +1,37 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Modomium", "Modomium\Modomium.csproj", "{EB65BE4F-77D2-46B2-B94D-4E6D4940463D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Modomium.Updater", "Modomium.Updater\Modomium.Updater.csproj", "{9859D5EA-B7E3-4CDF-BEDD-9383545AF44B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Modomium.Tests", "Modomium.Tests\Modomium.Tests.csproj", "{B05089EA-0CD2-42A7-BC0C-A4649E35EDBD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Modomium.Loader", "Modomium.Loader\Modomium.Loader.csproj", "{6E9B3BD6-8810-4C87-A6A0-D3E483632F28}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{EB65BE4F-77D2-46B2-B94D-4E6D4940463D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EB65BE4F-77D2-46B2-B94D-4E6D4940463D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EB65BE4F-77D2-46B2-B94D-4E6D4940463D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EB65BE4F-77D2-46B2-B94D-4E6D4940463D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9859D5EA-B7E3-4CDF-BEDD-9383545AF44B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9859D5EA-B7E3-4CDF-BEDD-9383545AF44B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9859D5EA-B7E3-4CDF-BEDD-9383545AF44B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9859D5EA-B7E3-4CDF-BEDD-9383545AF44B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B05089EA-0CD2-42A7-BC0C-A4649E35EDBD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B05089EA-0CD2-42A7-BC0C-A4649E35EDBD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B05089EA-0CD2-42A7-BC0C-A4649E35EDBD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B05089EA-0CD2-42A7-BC0C-A4649E35EDBD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E9B3BD6-8810-4C87-A6A0-D3E483632F28}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E9B3BD6-8810-4C87-A6A0-D3E483632F28}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E9B3BD6-8810-4C87-A6A0-D3E483632F28}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E9B3BD6-8810-4C87-A6A0-D3E483632F28}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

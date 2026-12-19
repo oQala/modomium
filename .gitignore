@@ -1,0 +1,12 @@
+bin/
+obj/
+build/
+__pycache__/
+# Optional folder of loading screen images (Iron Gate's Valheim artworks, not part of this repository): copied by
+# tools/deploy.sh into BepInEx/plugins/Modomium/loading/, archived by tools/package-art.sh
+valheim_art/
+
+# .NET caches the build container may write in the working directory (/src)
+.dotnet/
+.local/
+.nuget/

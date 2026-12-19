@@ -1,0 +1,11 @@
+# Made by the Unity editor (tools/build-shaders.sh). To version: Assets/ (with the .meta files), Packages/,
+# ProjectSettings/.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/MemoryCaptures/
+*.csproj
+*.sln

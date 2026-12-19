@@ -1,0 +1,138 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Core of the mod (Modomium.Core.dll), started and hot-reloaded by the loader Modomium.Loader/ (Modomium.dll).
+       Common properties (net48, warnings = errors, ValheimManaged…): ../Directory.Build.props -->
+  <PropertyGroup>
+    <AssemblyName>Modomium.Core</AssemblyName>
+    <RootNamespace>Modomium</RootNamespace>
+    <Version>1.0.1</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="assembly_valheim" Publicize="true">
+      <HintPath>$(ValheimManaged)/assembly_valheim.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils">
+      <HintPath>$(ValheimManaged)/assembly_utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Localization, UITooltip (UpgradeDiff) -->
+    <Reference Include="assembly_guiutils">
+      <HintPath>$(ValheimManaged)/assembly_guiutils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- CanvasGroup (Hud.m_loadingScreen) and Rigidbody (Character.m_body) -->
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Animator / AnimatorCullingMode (FirstPerson) -->
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.AnimationModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- ParticleSystem and AudioSource (ItemFlight: trail taken from a projectile, sounds removed) -->
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- AssetBundle (SmoothShading: embedded shader) -->
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Texture2D.LoadImage (LoadingArt); this module targets netstandard 2.1, missing from the net48 reference
+         assemblies: the game's netstandard.dll facade is used -->
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="netstandard">
+      <HintPath>$(ValheimManaged)/netstandard.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- UnityEngine.dll facade: BepInEx.Core references MonoBehaviour there (forwarded to CoreModule) -->
+    <Reference Include="UnityEngine">
+      <HintPath>$(ValheimManaged)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(ValheimManaged)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(ValheimManaged)/Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- VrWindow: mouse position (Input System) and PostProcessing v1 of the eye cameras (TAA) -->
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(ValheimManaged)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ValheimManaged)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_postprocessing">
+      <HintPath>$(ValheimManaged)/assembly_postprocessing.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- HttpClient and ZipFile (LoadingArt: artwork download), Mono versions shipped with the game -->
+    <Reference Include="System.Net.Http">
+      <HintPath>$(ValheimManaged)/System.Net.Http.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.IO.Compression">
+      <HintPath>$(ValheimManaged)/System.IO.Compression.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.IO.Compression.FileSystem">
+      <HintPath>$(ValheimManaged)/System.IO.Compression.FileSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- SmoothShading shader, made by tools/build-shaders.sh (versioned); when missing, the feature stays inactive -->
+  <ItemGroup>
+    <EmbeddedResource Include="Features/SmoothShading/smoothshading.bundle" LogicalName="Modomium.SmoothShading.bundle"
+      Condition="Exists('Features/SmoothShading/smoothshading.bundle')" />
+  </ItemGroup>
+
+  <!-- UI translations, one table per game language (Modomium.I18n.L loads the current one); checked by tools/lang.py -->
+  <ItemGroup>
+    <EmbeddedResource Include="Lang/*.json" LogicalName="Modomium.Lang.%(Filename).json" />
+  </ItemGroup>
+
+  <!-- Single source of truth for the version: <Version> above, exposed to the code through PluginVersion.Value -->
+  <Target Name="GeneratePluginVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <PluginVersionFile>$(IntermediateOutputPath)PluginVersion.g.cs</PluginVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(PluginVersionFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+      Lines="// Generated by Modomium.csproj (GeneratePluginVersion). Do not edit.;namespace Modomium { internal static class PluginVersion { public const string Value = &quot;$(Version)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(PluginVersionFile)" />
+      <FileWrites Include="$(PluginVersionFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>
