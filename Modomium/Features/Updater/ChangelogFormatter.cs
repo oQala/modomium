@@ -7,7 +7,7 @@ namespace Modomium.Features.Updater
     /// <summary>
     /// Release notes (markdown of CHANGELOG.md) to the TextMeshPro rich text of the window. An entry
     /// <c>- **Title**: sentence (Feature).</c> becomes its title in pale green bold, then the sentence indented, smaller
-    /// and grey (feature name paler), half a line between two entries; other lines keep bold and bullets. Version
+    /// and grey, its first letter in upper case (feature name paler), half a line between two entries; other lines keep bold and bullets. Version
     /// subheading <c>## x.y.z</c> (cumulated changelog, <see cref="ReleaseNotes"/>) shown larger through the caller's
     /// translated label; other headings removed, blank lines compacted. No truncation: the body scrolls
     /// (<c>UpdaterPopupScroll</c>). Pure logic (tested).
@@ -73,9 +73,15 @@ namespace Modomium.Features.Updater
                 return "";  // other heading: the version alone is already the window's header
             Match entry = Entry.Match(line);
             if (entry.Success)
-                return FormatEntry(Inline(entry.Groups[1].Value), Inline(entry.Groups[2].Value));
+                return FormatEntry(Inline(entry.Groups[1].Value), Inline(Capitalized(entry.Groups[2].Value)));
             return Inline(Bullet.Replace(line, "• "));
         }
+
+        /// <summary>The sentence follows a colon in the changelog, but starts its own line in the window.</summary>
+        private static string Capitalized(string sentence) =>
+            sentence.Length > 0 && char.IsLower(sentence[0])
+                ? char.ToUpperInvariant(sentence[0]) + sentence.Substring(1)
+                : sentence;
 
         private static string FormatEntry(string title, string detail)
         {

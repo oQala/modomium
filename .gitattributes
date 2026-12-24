@@ -1,2 +1,4 @@
 # Windows batch files: cmd requires CRLF line endings, whatever the core.autocrlf setting.
 installer/*.bat text eol=crlf
+# The Linux installer runs under bash on the players' machines: LF whatever the checkout settings.
+installer/*.sh text eol=lf

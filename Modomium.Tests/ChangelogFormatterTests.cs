@@ -16,23 +16,27 @@ namespace Modomium.Tests
             Check("empty", null, "");
             Check("entry", "- **Title**: a sentence (Feature).",
                 Title + "Title</color></b>\n" + Detail
-                + "a sentence <color=#8C8C8C>(Feature)</color></color></size></indent>");
+                + "A sentence <color=#8C8C8C>(Feature)</color></color></size></indent>");
+            Check("entry already in upper case, or starting with a mark", "- **A**: Élan\n- **B**: `cfg` first",
+                Title + "A</color></b>\n" + Detail + "Élan</color></size></indent>"
+                + "<size=40%>\n</size>"
+                + Title + "B</color></b>\n" + Detail + "cfg first</color></size></indent>");
             Check("French entry (space before the colon)", "- **Titre** : une phrase (Feature).",
                 Title + "Titre</color></b>\n" + Detail
-                + "une phrase <color=#8C8C8C>(Feature)</color></color></size></indent>");
+                + "Une phrase <color=#8C8C8C>(Feature)</color></color></size></indent>");
             Check("two entries half a line apart", "- **A**: x (F).\n- **B**: y (G, H).",
-                Title + "A</color></b>\n" + Detail + "x <color=#8C8C8C>(F)</color></color></size></indent>"
+                Title + "A</color></b>\n" + Detail + "X <color=#8C8C8C>(F)</color></color></size></indent>"
                 + "<size=40%>\n</size>"
-                + Title + "B</color></b>\n" + Detail + "y <color=#8C8C8C>(G, H)</color></color></size></indent>");
+                + Title + "B</color></b>\n" + Detail + "Y <color=#8C8C8C>(G, H)</color></color></size></indent>");
             Check("entry without feature", "- **A**: end (see `cfg`) here",
-                Title + "A</color></b>\n" + Detail + "end (see cfg) here</color></size></indent>");
+                Title + "A</color></b>\n" + Detail + "End (see cfg) here</color></size></indent>");
             Check("other heading removed, free line and plain bullet", "# Notes\n\nText **bold**.\n- bullet",
                 "Text <b>bold</b>.\n• bullet");
             Check("version subheadings", "## 1.4.1\n- **A**: x\n\n## 1.4.0\n- **B**: y",
                 "<size=120%><b>Version 1.4.1</b></size><size=40%>\n</size>"
-                + Title + "A</color></b>\n" + Detail + "x</color></size></indent>\n\n"
+                + Title + "A</color></b>\n" + Detail + "X</color></size></indent>\n\n"
                 + "<size=120%><b>Version 1.4.0</b></size><size=40%>\n</size>"
-                + Title + "B</color></b>\n" + Detail + "y</color></size></indent>");
+                + Title + "B</color></b>\n" + Detail + "Y</color></size></indent>");
             string translated = ChangelogFormatter.ToRichText("## v2.0.0", v => "Versión " + v);
             Expect("translated version label", translated == "<size=120%><b>Versión 2.0.0</b></size>", translated);
             Console.WriteLine(s_failures == 0 ? "ChangelogFormatter: all tests pass" : $"ChangelogFormatter: {s_failures} failure(s)");

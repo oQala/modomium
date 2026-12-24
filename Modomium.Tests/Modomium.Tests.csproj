@@ -14,6 +14,7 @@
     <Compile Include="../Modomium/Features/ChestFill/StackGrouping.cs" Link="ChestFill/StackGrouping.cs" />
     <Compile Include="../Modomium/Features/PickupFilter/PickupFilterList.cs" Link="PickupFilter/PickupFilterList.cs" />
     <Compile Include="../Modomium/Features/SlopeWalk/SlopeSlowdown.cs" Link="SlopeWalk/SlopeSlowdown.cs" />
+    <Compile Include="../Modomium/Features/SpiritCaller/FollowSpacing.cs" Link="SpiritCaller/FollowSpacing.cs" />
     <Compile Include="../Modomium/Features/SharedSleep/SleepQuorum.cs" Link="SharedSleep/SleepQuorum.cs" />
     <Compile Include="../Modomium/Json/MiniJson.cs" Link="Json/MiniJson.cs" />
     <Compile Include="../Modomium/I18n/LangTable.cs" Link="I18n/LangTable.cs" />

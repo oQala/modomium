@@ -4,7 +4,7 @@ namespace Modomium.Tests
     internal static class Program
     {
         private static int Main() => StackGroupingTests.Run() + PickupFilterListTests.Run() + ServerWakeTests.Run()
-            + ChangelogFormatterTests.Run() + ReleaseNotesTests.Run() + SlopeSlowdownTests.Run()
+            + ChangelogFormatterTests.Run() + ReleaseNotesTests.Run() + SlopeSlowdownTests.Run() + FollowSpacingTests.Run()
             + SleepQuorumTests.Run() + VrWindowMathTests.Run() + OpenXrTests.Run() + EffectKeyListTests.Run()
             + PasswordAttemptTests.Run() + VrAutoStartTests.Run() + AoMeasuresTests.Run() + PerfBenchTests.Run()
             + LangTableTests.Run() + NumberFormatTests.Run() + HardeningTests.Run();

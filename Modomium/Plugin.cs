@@ -39,6 +39,7 @@ using Modomium.Features.SkillTooltip;
 using Modomium.Features.SlopeWalk;
 using Modomium.Features.SmoothShading;
 using Modomium.Features.ItemFlight;
+using Modomium.Features.SpiritCaller;
 using Modomium.Features.StackDrag;
 using Modomium.Features.TooltipStyle;
 using Modomium.Features.Updater;
@@ -126,6 +127,7 @@ namespace Modomium
             FirstPersonConfig.Bind(config);
             GrapplingConfig.Bind(config);
             SlopeWalkConfig.Bind(config);
+            SpiritCallerConfig.Bind(config);
             SharedSleepConfig.Bind(config);
             StartupSkipConfig.Bind(config);
             LoadingArtConfig.Bind(config);
@@ -185,6 +187,7 @@ namespace Modomium
                 SharedSleepPatch.Unload,
                 ManualChestButton.Unload,
                 PickupFilterBadge.Unload,
+                SpiritPassThrough.Unload,
                 GraphicsPreview.Unload,
                 DeferredShaderSwap.Unload,
                 VrWindowMode.Unload,

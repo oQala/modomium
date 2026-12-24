@@ -5,7 +5,7 @@
   <PropertyGroup>
     <AssemblyName>Modomium.Core</AssemblyName>
     <RootNamespace>Modomium</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

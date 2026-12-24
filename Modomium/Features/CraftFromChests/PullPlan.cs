@@ -39,9 +39,10 @@ namespace Modomium.Features.CraftFromChests
         public static List<Pull> PredictRecipe(Player player, Recipe recipe, ItemDrop.ItemData upgrade, int multiplier)
         {
             if (recipe == null || player.NoCostCheat() || ZoneSystem.instance.GetGlobalKey(GlobalKeys.NoCraftCost)) return null;
+            // Not through Recipe.GetAmount: it throws when the inventory holds none of the possible ingredients.
+            if (recipe.m_requireOnlyOneIngredient) return null;
             int quality = upgrade == null ? 1 : upgrade.m_quality + 1;
-            recipe.GetAmount(quality, out _, out ItemDrop.ItemData single, multiplier);
-            return single != null ? null : Predict(player, recipe.m_resources, quality, -1, multiplier);
+            return Predict(player, recipe.m_resources, quality, -1, multiplier);
         }
 
         /// <summary>Withdrawals for placing <paramref name="piece"/> (parameters of <c>Player.TryPlacePiece</c>); null if placing costs nothing.</summary>
