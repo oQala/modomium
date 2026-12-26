@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Modomium.Features.SpiritCaller
 {
     /// <summary>
-    /// The local player walks through one of her summons that stays in her way: collision ignored between the two after a
-    /// short push, given back once they are apart. Local physics only, whoever owns the creature.
+    /// The local player walks through a summon, hers or another player's, that stays in her way: collision ignored between
+    /// the two after a short push, given back once they are apart. Local physics only, whoever owns the creature.
     /// </summary>
     internal static class SpiritPassThrough
     {
@@ -36,7 +36,7 @@ namespace Modomium.Features.SpiritCaller
                 || other.attachedRigidbody == null || !IsWalkingInto(player, other))
                 return;
             Character summon = other.attachedRigidbody.GetComponent<Character>();
-            if (summon == null || !SpiritSummons.IsSummonOf(summon.m_nview, player))
+            if (summon == null || !SpiritSummons.IsSummon(summon.m_nview))
                 return;
             float now = Time.time;
             if (summon != s_pushed || now - s_lastPush > ApartDelay)

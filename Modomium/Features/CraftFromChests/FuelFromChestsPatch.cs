@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.CraftFromChests
@@ -20,18 +21,17 @@ namespace Modomium.Features.CraftFromChests
             CraftFromChestsPatch.Active(player) && fuel != null && nview != null && nview.IsValid();
 
         /// <summary>Removes one unit, chests or inventory first depending on the current order; false if nothing could be taken.</summary>
-        internal static bool TakeOne(Player player, ItemDrop item, List<Pull> taken)
+        internal static bool TakeOne(Player player, ItemDrop item, string action, List<Pull> taken)
         {
             string name = item.m_itemData.m_shared.m_name;
-            Vector3 center = player.transform.position;
             bool chestsFirst = PullOrder.ChestsFirst;
-            if (chestsFirst && NearbyChests.Remove(center, item, 1, -1, taken) == 0) return true;
+            if (chestsFirst && NearbyChests.Remove(player, item, 1, -1, action, taken) == 0) return true;
             if (player.m_inventory.CountItems(name) > 0)
             {
                 player.m_inventory.RemoveItem(name, 1);
                 return true;
             }
-            return !chestsFirst && NearbyChests.Remove(center, item, 1, -1, taken) == 0;
+            return !chestsFirst && NearbyChests.Remove(player, item, 1, -1, action, taken) == 0;
         }
 
         /// <summary>Forecast of <see cref="TakeOne"/> without removing anything: planned chest in <paramref name="pulls"/> (empty if inventory); false if nothing to take.</summary>
@@ -97,8 +97,10 @@ namespace Modomium.Features.CraftFromChests
         /// Takes one unit (reversed order if Ctrl is held) then adds it to the fire (message, <paramref name="add"/>:
         /// vanilla RPC, flight to <paramref name="target"/>); false if nothing to take. Planned chest not ours yet:
         /// nothing is taken, "Someone else is using it" message, true (the press is consumed).
+        /// <paramref name="action"/>: <see cref="ChestAction"/>.
         /// </summary>
-        internal static bool Refuel(Player player, ItemDrop fuel, System.Action add, Transform target, string message)
+        internal static bool Refuel(Player player, ItemDrop fuel, System.Action add, Transform target, string message,
+            string action = ChestAction.Refuel)
         {
             var taken = new List<Pull>();
             PullOrder.Inverted = PullOrder.CtrlHeld;
@@ -107,11 +109,14 @@ namespace Modomium.Features.CraftFromChests
             {
                 var plan = new List<Pull>();
                 if (!PlanOne(player, fuel, plan)) return false;
-                if (!ChestReservation.EnsureOwned(player, plan, "refuel")) return true;
-                if (!TakeOne(player, fuel, taken)) return false;
-                player.Message(MessageHud.MessageType.Center, message);
-                add();
-                CraftFromChestsPatch.RaiseConsumed(player, taken, HoverPoint(player, target));
+                if (!ChestReservation.EnsureOwned(player, plan, action)) return true;
+                if (!TakeOne(player, fuel, action, taken)) return false;
+                add();  // first: once taken, nothing may keep the unit from reaching the fire
+                SafeEffect.Run("refuel effect", () =>
+                {
+                    player.Message(MessageHud.MessageType.Center, message);
+                    CraftFromChestsPatch.RaiseConsumed(player, taken, HoverPoint(player, target));
+                });
                 return true;
             }
             finally { PullOrder.Inverted = false; }

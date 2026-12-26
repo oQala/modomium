@@ -68,9 +68,9 @@ namespace Modomium.Features.ItemFlight
             {
                 Player player = Player.m_localPlayer;
                 if (!Active(player) || __instance.m_craftTimer != 0f) return;
-                var pulls = PullPlan.PredictCraft(__instance, player);
-                if (pulls == null || pulls.Count == 0) return;
-                ItemFlight.Launch(pulls, CraftTarget(player), true);
+                var forecast = PullPlan.PredictCraft(__instance, player);
+                if (forecast == null || forecast.Pulls.Count == 0) return;
+                ItemFlight.Launch(forecast.Pulls, CraftTarget(player), true);
                 s_craftPending = true;
             }
         }

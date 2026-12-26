@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.CraftFromChests
@@ -24,7 +25,7 @@ namespace Modomium.Features.CraftFromChests
                 return false;
             }
             if (!FuelFromChests.Refuel(player, input, () => AddOre(__instance, input), __instance.transform,
-                    "$msg_added " + input.m_itemData.m_shared.m_name)) return true;
+                    "$msg_added " + input.m_itemData.m_shared.m_name, ChestAction.StationInput)) return true;
             __result = true;
             return false;
         }

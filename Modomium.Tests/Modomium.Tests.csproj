@@ -12,6 +12,14 @@
 
   <ItemGroup>
     <Compile Include="../Modomium/Features/ChestFill/StackGrouping.cs" Link="ChestFill/StackGrouping.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/WithdrawalPlan.cs" Link="CraftFromChests/WithdrawalPlan.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/ContentStamp.cs" Link="CraftFromChests/ContentStamp.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/StockIndex.cs" Link="CraftFromChests/StockIndex.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/Audit/ListDifference.cs" Link="CraftFromChests/ListDifference.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/Audit/ItemCounts.cs" Link="CraftFromChests/ItemCounts.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/Audit/WriteConflict.cs" Link="CraftFromChests/WriteConflict.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/Audit/AuditLine.cs" Link="CraftFromChests/AuditLine.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/Audit/AuditFile.cs" Link="CraftFromChests/AuditFile.cs" />
     <Compile Include="../Modomium/Features/PickupFilter/PickupFilterList.cs" Link="PickupFilter/PickupFilterList.cs" />
     <Compile Include="../Modomium/Features/SlopeWalk/SlopeSlowdown.cs" Link="SlopeWalk/SlopeSlowdown.cs" />
     <Compile Include="../Modomium/Features/SpiritCaller/FollowSpacing.cs" Link="SpiritCaller/FollowSpacing.cs" />

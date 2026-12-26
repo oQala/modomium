@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using Modomium.Features.CraftFromChests.Audit;
 using TMPro;
 using UnityEngine;
 
@@ -13,7 +14,8 @@ namespace Modomium.Features.CraftFromChests
     /// <c>PullOrder</c>). Display: <c>InventoryGui.SetupRequirement</c> (static, shared by the crafting panel and the
     /// hammer HUD). No scene effect here; the reservation state is in <c>ChestReservation.Unload()</c>.
     /// Refuelling fires: <c>FuelFromChestsPatch</c>.
-    /// Not covered: the "any one ingredient" branch of <c>DoCrafting</c> when the inventory carries none of them.
+    /// Not covered: "any one ingredient" recipes, left to the inventory alone. <c>Recipe.GetAmount</c> looks for the
+    /// ingredient there and throws when it finds none, so Craft must not light up for one that is only in chests.
     /// </summary>
     internal static class CraftFromChestsPatch
     {
@@ -37,8 +39,12 @@ namespace Modomium.Features.CraftFromChests
         /// </summary>
         public static event System.Action<Player, List<Pull>, Vector3?> Consumed;
 
-        internal static void RaiseConsumed(Player player, List<Pull> taken, Vector3? destination) =>
-            Consumed?.Invoke(player, taken, destination);
+        internal static void RaiseConsumed(Player player, List<Pull> taken, Vector3? destination)
+        {
+            if (Consumed == null) return;
+            foreach (System.Delegate subscriber in Consumed.GetInvocationList())
+                SafeEffect.Run("withdrawal effect", () => ((System.Action<Player, List<Pull>, Vector3?>)subscriber)(player, taken, destination));
+        }
     }
 
     [HarmonyPatch(typeof(Player), "HaveRequirementItems",
@@ -47,7 +53,7 @@ namespace Modomium.Features.CraftFromChests
     {
         private static void Postfix(Player __instance, Recipe piece, bool discover, int qualityLevel, int amount, ref bool __result)
         {
-            if (__result || discover || !CraftFromChestsPatch.Active(__instance)) return;
+            if (__result || discover || piece.m_requireOnlyOneIngredient || !CraftFromChestsPatch.Active(__instance)) return;
             __result = HaveItems(__instance, piece, qualityLevel, amount);
         }
 
@@ -63,10 +69,9 @@ namespace Modomium.Features.CraftFromChests
                 string name = req.m_resItem.m_itemData.m_shared.m_name;
                 for (int q = 1; q < req.m_resItem.m_itemData.m_shared.m_maxQuality + 1; q++)
                     best = Mathf.Max(best, CraftFromChestsPatch.Total(player, name, q));
-                if (recipe.m_requireOnlyOneIngredient) { if (best >= need) return true; }
-                else if (best < need) return false;
+                if (best < need) return false;
             }
-            return !recipe.m_requireOnlyOneIngredient;
+            return true;
         }
     }
 
@@ -117,24 +122,44 @@ namespace Modomium.Features.CraftFromChests
         private static bool Prefix(Player __instance, Piece.Requirement[] requirements, int qualityLevel, int itemQuality, int multiplier)
         {
             if (!CraftFromChestsPatch.Active(__instance)) return true;
+            // The game's own values: 0 for a piece (UpdatePlacement), otherwise the level crafted (DoCrafting)
+            string action = qualityLevel == 0 ? ChestAction.Placement : qualityLevel == 1 ? ChestAction.Craft : ChestAction.Upgrade;
             CraftingStation station = __instance.GetCurrentCraftingStation();
             var taken = new List<Pull>();
+            var missing = new List<ItemNeed>();
+            int needed = 0;
             foreach (Piece.Requirement req in requirements)
             {
                 if (!CraftFromChestsPatch.Applies(req, station)) continue;
                 int need = req.GetAmount(qualityLevel) * multiplier;
                 if (need <= 0) continue;
+                needed += need;
                 ItemDrop item = req.m_resItem;
                 string name = item.m_itemData.m_shared.m_name;
-                Vector3 center = __instance.transform.position;
-                int missing = PullOrder.ChestsFirst
-                    ? TakeFromInventory(__instance, name, NearbyChests.Remove(center, item, need, itemQuality, taken), itemQuality)
-                    : NearbyChests.Remove(center, item, TakeFromInventory(__instance, name, need, itemQuality), itemQuality, taken);
-                if (missing > 0)
-                    Plugin.Log.LogWarning($"CraftFromChests: {missing} × {Localization.instance.Localize(name)} not found at consumption");
+                int left = PullOrder.ChestsFirst
+                    ? TakeFromInventory(__instance, name, NearbyChests.Remove(__instance, item, need, itemQuality, action, taken), itemQuality)
+                    : NearbyChests.Remove(__instance, item, TakeFromInventory(__instance, name, need, itemQuality), itemQuality, action, taken);
+                if (left > 0) missing.Add(new ItemNeed(name, left));
             }
+            Report(__instance, action, needed, taken, missing);
             CraftFromChestsPatch.RaiseConsumed(__instance, taken, null);
             return false;
+        }
+
+        /// <summary>
+        /// Nothing should be missing here (checked before producing, <c>ChestOwnershipPatch</c>), except with the free
+        /// building cheat: the game then takes whatever it finds.
+        /// </summary>
+        private static void Report(Player player, string action, int needed, List<Pull> taken, List<ItemNeed> missing)
+        {
+            bool free = player.NoCostCheat();
+            string text = string.Join(",", missing);
+            if (missing.Count > 0 && !free)
+                Plugin.Log.LogError($"CraftFromChests: {action} done, but not found at consumption: {text}");
+            int fromChests = 0, notFound = 0;
+            foreach (Pull pull in taken) fromChests += pull.Amount;
+            foreach (ItemNeed need in missing) notFound += need.Amount;
+            ChestAudit.Consumed(action, fromChests, needed - fromChests - notFound, text, free);
         }
 
         /// <summary>Removes from the inventory what it holds, up to <paramref name="amount"/>; returns the remainder.</summary>
@@ -152,7 +177,7 @@ namespace Modomium.Features.CraftFromChests
     {
         private static void Postfix(Transform elementRoot, Piece.Requirement req, Player player, int quality, int craftMultiplier, bool __result)
         {
-            if (!__result || req.m_resItem == null || !CraftFromChestsPatch.Active(player)) return;
+            if (!__result || req.m_resItem == null || !CraftFromChestsPatch.Active(player) || InventoryOnly()) return;
             int need = req.GetAmount(quality) * craftMultiplier;
             int total = CraftFromChestsPatch.Total(player, req.m_resItem.m_itemData.m_shared.m_name, -1);
             TMP_Text amount = elementRoot.Find("res_amount").GetComponent<TMP_Text>();
@@ -162,6 +187,13 @@ namespace Modomium.Features.CraftFromChests
             amount.text = $"{need} <size=70%><color=#80E080>({total})</color></size>";
             if (total >= need) amount.color = Color.white;
             RequirementBackdrop.Fit(amount);
+        }
+
+        /// <summary>"Any one ingredient" recipe selected: chests do not count, no total that would suggest otherwise.</summary>
+        private static bool InventoryOnly()
+        {
+            Recipe recipe = InventoryGui.IsVisible() ? InventoryGui.instance.m_selectedRecipe.Recipe : null;
+            return recipe != null && recipe.m_requireOnlyOneIngredient;
         }
     }
 }

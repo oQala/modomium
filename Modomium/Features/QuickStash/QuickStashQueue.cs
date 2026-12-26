@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Modomium.Features.CraftFromChests;
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.QuickStash
@@ -7,8 +8,8 @@ namespace Modomium.Features.QuickStash
     /// <summary>
     /// Stashes waiting for the ownership of the target chest, requested on click (<c>ChestReservation.RequestNow</c>);
     /// the item stays in the inventory. A stack split between several chests has one wait per chest. Every frame, in
-    /// click order: chest received → revalidation (item still there, room) then storing what fits; refusal by the owner
-    /// or 1.5 s without ownership → vanilla "Someone else is using it" message, nothing moves. The chest is held while
+    /// click order: chest received → content refreshed, revalidation (item still there, room) then storing what fits;
+    /// refusal by the owner or 1.5 s without ownership → vanilla "Someone else is using it" message, nothing moves. The chest is held while
     /// the wait lasts (short hold renewed every frame, which runs out by itself after the stash): a competing request
     /// arriving just after we got ownership is refused instead of taking it back from us before the stash.
     /// </summary>
@@ -50,44 +51,66 @@ namespace Modomium.Features.QuickStash
             }
             for (int i = 0; i < s_pending.Count; i++)
             {
-                if (!Resolve(gui, s_pending[i]))
+                Pending p = s_pending[i];
+                if (IsWaiting(p))
                 {
-                    ChestReservation.Hold(s_pending[i].Chest, HoldRenew);
+                    ChestReservation.Hold(p.Chest, HoldRenew);
                     continue;
                 }
+                // Out of the queue before anything is written: an exception must not store the item again on the next frame
                 s_pending.RemoveAt(i);
                 i--;
+                Settle(gui, p);
             }
         }
 
-        /// <summary>True if the wait is over: stored, failed or dropped.</summary>
-        private static bool Resolve(InventoryGui gui, Pending p)
+        private static bool IsGone(Pending p) => !ChestContent.IsAlive(p.Chest) || !p.Source.ContainsItem(p.Item);
+
+        private static bool IsWaiting(Pending p) =>
+            !IsGone(p) && !p.Chest.m_nview.IsOwner() && Time.time - p.Since <= Timeout && !ChestReservation.RefusedSince(p.Chest, p.Since);
+
+        /// <summary>The wait is over: stores the item if the chest is ours, otherwise says why not.</summary>
+        private static void Settle(InventoryGui gui, Pending p)
         {
-            ZNetView nview = p.Chest != null ? p.Chest.m_nview : null;
-            if (nview == null || !nview.IsValid() || !p.Source.ContainsItem(p.Item))
+            float waited = Time.time - p.Since;
+            if (IsGone(p))
             {
                 Plugin.Log.LogInfo($"QuickStash: pending {Name(p.Item)} dropped (item or chest gone)");
-                return true;
+                Cancelled(p, "gone", waited);
+                return;
             }
-            float waited = Time.time - p.Since;
-            if (nview.IsOwner())
+            if (p.Chest.m_nview.IsOwner())
             {
-                int wanted = Mathf.Min(p.Amount, p.Item.m_stack);
-                int amount = Mathf.Min(wanted, QuickStash.Room(p.Chest.GetInventory(), p.Item));
-                if (amount <= 0 || !QuickStash.Stash(gui, p.Source, p.Item, amount, p.Chest)) amount = 0;
-                else Plugin.Log.LogInfo($"QuickStash: stored after waiting {waited:0.00} s for ownership");
-                if (amount == wanted) return true;
-                Plugin.Log.LogInfo($"QuickStash: {p.Chest.m_name} full on reception, "
-                    + $"{wanted - amount} × {Name(p.Item)} left in the inventory");
-                QuickStash.Full();
-                return true;
+                Store(gui, p, waited);
+                return;
             }
             bool refused = ChestReservation.RefusedSince(p.Chest, p.Since);
-            if (!refused && waited <= Timeout) return false;
             Plugin.Log.LogInfo($"QuickStash: {Name(p.Item)} not stored, {p.Chest.m_name} "
                 + (refused ? "refused by its owner" : $"still not ours after {Timeout} s"));
+            Cancelled(p, refused ? "refused" : "timeout", waited);
             Player.m_localPlayer.Message(MessageHud.MessageType.Center, "$msg_inuse");
-            return true;
+        }
+
+        private static void Store(InventoryGui gui, Pending p, float waited)
+        {
+            int wanted = Mathf.Min(p.Amount, p.Item.m_stack);
+            string chest = p.Chest.m_name;
+            int stored = QuickStash.Stash(gui, p.Source, p.Item, wanted, p.Chest);
+            if (stored > 0)
+            {
+                Plugin.Log.LogInfo($"QuickStash: stored after waiting {waited:0.00} s for ownership");
+                ChestAudit.Waited(ChestAction.Stash, "stored", p.Chest, waited);
+            }
+            if (stored == wanted) return;
+            Plugin.Log.LogInfo($"QuickStash: {chest} full on reception, {wanted - stored} × {Name(p.Item)} left in the inventory");
+            ChestAudit.Cancelled(ChestAction.Stash, "full", p.Chest, new ItemNeed(p.Item.m_shared.m_name, wanted - stored).ToString());
+            QuickStash.Full();
+        }
+
+        private static void Cancelled(Pending p, string reason, float waited)
+        {
+            ChestAudit.Cancelled(ChestAction.Stash, reason, p.Chest, new ItemNeed(p.Item.m_shared.m_name, p.Amount).ToString());
+            ChestAudit.Waited(ChestAction.Stash, reason, p.Chest, waited);
         }
 
         private static string Name(ItemDrop.ItemData item) => QuickStash.Name(item);

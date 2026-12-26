@@ -1,3 +1,4 @@
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.CraftFromChests
@@ -10,6 +11,8 @@ namespace Modomium.Features.CraftFromChests
     internal static class ReservationLog
     {
         private const float SummaryInterval = 60f;
+        /// <summary>What is waited for, in the audit file (each answer is written there).</summary>
+        private const string Wait = "ownership";
 
         private static int s_onTime;
         private static float s_onTimeDelays;
@@ -21,6 +24,7 @@ namespace Modomium.Features.CraftFromChests
 
         public static void Granted(Container chest, float delay, bool late)
         {
+            ChestAudit.Waited(Wait, late ? "granted-late" : "granted", chest, delay);
             if (!late)
             {
                 s_onTime++;
@@ -34,6 +38,7 @@ namespace Modomium.Features.CraftFromChests
         public static void Refused(Container chest, float delay)
         {
             s_refused++;
+            ChestAudit.Waited(Wait, "refused", chest, delay);
             Plugin.Log.LogInfo($"ChestReservation: {chest.m_name} refused by its owner after {Ms(delay)} (open or held on her side)");
         }
 
@@ -44,6 +49,7 @@ namespace Modomium.Features.CraftFromChests
         public static void Silent(Container chest, float timeout, long asked)
         {
             s_silent++;
+            ChestAudit.Waited(Wait, "no-answer", chest, timeout);
             long owner = chest.m_nview.IsValid() ? chest.m_nview.GetZDO().GetOwner() : 0L;
             string now = owner == asked ? "still the same" : $"now {Describe(owner)}";
             Plugin.Log.LogInfo($"ChestReservation: {chest.m_name} no answer within {Ms(timeout)}; asked {Describe(asked)}, "
@@ -69,7 +75,7 @@ namespace Modomium.Features.CraftFromChests
         /// Session id and what is known about it: us, server, connected player (from the id of her character, created by
         /// her session), direct peer (host or server only: a client only knows the server), otherwise unknown (left?).
         /// </summary>
-        private static string Describe(long uid)
+        public static string Describe(long uid)
         {
             if (uid == 0L) return "nobody";
             if (uid == ZNet.GetUID()) return "us";

@@ -6,8 +6,11 @@ using HarmonyLib;
 using Modomium.Features.AmbientOcclusion;
 using Modomium.Features.AutoJoin;
 using Modomium.Features.ButcherKnife;
+using Modomium.Features.CleanLens;
 using Modomium.Features.ContinueButton;
 using Modomium.Features.CraftFromChests;
+using Modomium.Features.CraftFromChests.Audit;
+using Modomium.Features.CraftFromChests.SelfTest;
 using Modomium.Features.DarkPrepTable;
 using Modomium.Features.EitrRadiation;
 using Modomium.Features.FastPortal;
@@ -95,6 +98,7 @@ namespace Modomium
             // patches of another.
             s_harmony = new Harmony(typeof(Plugin).Assembly.GetName().Name);
             PatchInstaller.Install(s_harmony);
+            ContainerRegistry.Install();
             ModomiumMenuButton.Install();  // hot reload: the menus already exist, their Start does not run again
             ContinueMenuButton.Install();
             FocusClickPatch.Install(host);
@@ -108,6 +112,7 @@ namespace Modomium
             DeferredShaderSwap.Install();
             VrWindowMode.Install(host, s_harmony);
             PerfBenchCommand.Install(host);
+            ChestTestCommand.Install(host);
             Log.LogInfo($"{Name} {Version} loaded");
             UpdaterPatch.AfterLoad();
         }
@@ -137,6 +142,7 @@ namespace Modomium
             MapExploreConfig.Bind(config);
             AmbientOcclusionConfig.Bind(config);
             SmoothShadingConfig.Bind(config);
+            CleanLensConfig.Bind(config);
             HotbarSlotsConfig.Bind(config);
             ChestFillConfig.Bind(config);
             QuickStashConfig.Bind(config);
@@ -169,6 +175,7 @@ namespace Modomium
             System.Action[] steps =
             {
                 PerfBenchCommand.Unload,  // first: gives back the rendering cuts and removes its timers before the others
+                ChestTestCommand.Unload,  // removes its temporary chests while the chest features still run
                 FirstPersonMode.Unload,
                 LoadingArtView.Unload,
                 ModomiumMenuButton.Unload,
@@ -182,8 +189,12 @@ namespace Modomium
                 UpdaterPatch.Unload,
                 ChestReservation.Unload,
                 QuickStashQueue.Unload,
+                ChestContent.Unload,
+                ChestSearch.Unload,
+                ContainerRegistry.Unload,
                 RequirementBackdrop.Unload,
                 ItemFlightPatch.Unload,
+                ChestAudit.Unload,  // after everything that writes to it
                 SharedSleepPatch.Unload,
                 ManualChestButton.Unload,
                 PickupFilterBadge.Unload,

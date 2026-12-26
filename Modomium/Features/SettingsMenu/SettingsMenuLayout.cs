@@ -23,7 +23,7 @@ namespace Modomium.Features.SettingsMenu
             new Tab { Title = L.N("Crafting"), Sections = new[] { "CraftFromChests", "ItemFlight", "FoodRecipeSort", "FoodMarker", "RecipeKeyboardNav", "UpgradeDiff", "DarkPrepTable" } },
             new Tab { Title = L.N("Inventory"), Sections = new[] { "ChestFill", "QuickStash", "ManualChest", "StackDrag", "HotbarSlots", "UtilitySlots", "PickupFilter" } },
             new Tab { Title = L.N("World"), Sections = new[] { "MapExplore", "MinimapSize", "MapZoomToCursor", "FastPortal", "PortalRange", "SharedSleep", "SlopeWalk", "SpiritCaller", "Grappling", "ButcherKnife", "EitrRadiation" } },
-            new Tab { Title = L.N("Display"), Sections = new[] { "FirstPerson", "SmoothShading", "AmbientOcclusion", "TooltipStyle", "SkillTooltip", "LoadingArt" } },
+            new Tab { Title = L.N("Display"), Sections = new[] { "FirstPerson", "SmoothShading", "AmbientOcclusion", "CleanLens", "TooltipStyle", "SkillTooltip", "LoadingArt" } },
             new Tab { Title = L.N("Menus"), Sections = new[] { "StartupSkip", "ContinueButton", "MenuDoubleClick", "FocusClick", "PasswordReveal", "ServerWake", "Updater", "AutoJoin" } },
         };
 
@@ -58,6 +58,7 @@ namespace Modomium.Features.SettingsMenu
             { "FirstPerson", L.N("First-person view") },
             { "SmoothShading", L.N("Smooth shading") },
             { "AmbientOcclusion", L.N("Ambient occlusion") },
+            { "CleanLens", L.N("No stains over bright lights") },
             { "TooltipStyle", L.N("Tooltip style") },
             { "SkillTooltip", L.N("Skill effects in numbers") },
             { "LoadingArt", L.N("Loading screen artwork") },

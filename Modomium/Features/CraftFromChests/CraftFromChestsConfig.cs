@@ -11,6 +11,7 @@ namespace Modomium.Features.CraftFromChests
         public static ConfigEntry<bool> ChestsFirst { get; private set; }
         public static ConfigEntry<bool> MillOats { get; private set; }
         public static ConfigEntry<bool> LogPulls { get; private set; }
+        public static ConfigEntry<bool> AuditLog { get; private set; }
 
         public static void Bind(ConfigFile config)
         {
@@ -22,7 +23,7 @@ namespace Modomium.Features.CraftFromChests
                     null, new SettingLabel("Enabled")));
             Range = config.Bind("CraftFromChests", "Range", 50f,
                 new ConfigDescription("Distance, in metres around the player, up to which a chest can be used. "
-                    + "Beyond about 150 m, chests are no longer loaded by the game (64 m zones).",
+                    + "Beyond roughly 64 to 128 m, depending on where you stand, a chest is never used.",
                     new AcceptableValueRange<float>(2f, 150f), new SettingLabel("Chest range (m)")));
             ChestsFirst = config.Bind("CraftFromChests", "ChestsFirst", true,
                 new ConfigDescription("Takes from chests before the inventory (otherwise the inventory first, then chests). "
@@ -34,6 +35,10 @@ namespace Modomium.Features.CraftFromChests
                     null, new SettingLabel("Windmill: oats rather than barley")));
             LogPulls = config.Bind("CraftFromChests", "LogPulls", false,
                 "Writes every withdrawal from a chest to the log: item, amount, chest, distance. cfg file only.");
+            AuditLog = config.Bind("CraftFromChests", "AuditLog", false,
+                "Writes everything the mod does with chests (withdrawals, quick stash, refreshes, cancelled actions, timings) "
+                + "to one file per game session in BepInEx/chest-audit, to track down a lost or duplicated item. The 20 latest "
+                + "files are kept, without any player name. cfg file only.");
         }
     }
 }

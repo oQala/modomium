@@ -7,6 +7,7 @@ namespace Modomium.Tests
             + ChangelogFormatterTests.Run() + ReleaseNotesTests.Run() + SlopeSlowdownTests.Run() + FollowSpacingTests.Run()
             + SleepQuorumTests.Run() + VrWindowMathTests.Run() + OpenXrTests.Run() + EffectKeyListTests.Run()
             + PasswordAttemptTests.Run() + VrAutoStartTests.Run() + AoMeasuresTests.Run() + PerfBenchTests.Run()
-            + LangTableTests.Run() + NumberFormatTests.Run() + HardeningTests.Run();
+            + LangTableTests.Run() + NumberFormatTests.Run() + HardeningTests.Run() + ChestSafetyTests.Run()
+            + ChestSearchTests.Run();
     }
 }

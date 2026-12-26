@@ -1,14 +1,14 @@
 using System.Collections.Generic;
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.CraftFromChests
 {
     /// <summary>
-    /// Usable chests around a point: every <c>Container</c> carried by a <c>Piece</c> (chests, carts, ships; excludes
-    /// tombstones and dungeon chests), accessible (private, ward), not in use by another player, and not marked manual
-    /// (<see cref="ManualChest.ManualChest"/>). Their inventory is refreshed by the game every second even without
-    /// ownership (reliable reads); writing requires owning them, obtained only through <see cref="ChestReservation"/>
-    /// (never taken by force).
+    /// Usable chests around a point (<see cref="ChestSearch"/>) and what they hold: counting, planning, removing. The same
+    /// list serves for taking and for stashing. Contents are fresh on every call (<see cref="ChestContent"/>), even without
+    /// ownership; writing requires owning the chest, obtained only through <see cref="ChestReservation"/> (never taken by
+    /// force).
     /// </summary>
     internal static class NearbyChests
     {
@@ -16,56 +16,91 @@ namespace Modomium.Features.CraftFromChests
         private const float CacheSeconds = 0.5f;
 
         private static readonly List<Container> s_cache = new List<Container>();
+        /// <summary>Same order as <see cref="s_cache"/>: spares a lookup per chest on every call.</summary>
+        private static readonly List<ChestTrack> s_tracks = new List<ChestTrack>();
+        private static readonly List<Container> s_found = new List<Container>();
+        /// <summary>Contents of <see cref="s_cache"/> added up, for <see cref="Count"/> only.</summary>
+        private static readonly StockIndex s_index = new StockIndex();
         private static Vector3 s_cacheCenter;
         private static float s_cacheTime = -1f;
         private static float s_cacheRange;
 
-        /// <summary>Usable chests, nearest first (shared list: do not modify it).</summary>
+        /// <summary>
+        /// Usable chests, nearest first (shared list: do not modify it). The list itself lasts 0.5 s, but the contents are
+        /// checked on every call: another player's changes may arrive between two frames.
+        /// </summary>
         public static List<Container> Find(Vector3 center)
         {
+            long start = SearchTimings.Start();
             float range = CraftFromChestsConfig.Range.Value;
-            if (s_cacheTime >= 0f && Time.time - s_cacheTime < CacheSeconds && range == s_cacheRange
-                && Vector3.Distance(center, s_cacheCenter) < CacheMoveTolerance)
-                return s_cache;
-            s_cache.Clear();
-            var pieces = new List<Piece>();
-            Piece.GetAllPiecesInRadius(center, range, pieces);
-            long playerId = Game.instance.GetPlayerProfile().GetPlayerID();
-            foreach (var piece in pieces)
+            if (s_cacheTime < 0f || Time.time - s_cacheTime >= CacheSeconds || range != s_cacheRange
+                || Vector3.Distance(center, s_cacheCenter) >= CacheMoveTolerance)
+                Rebuild(center, range);
+            for (int i = s_cache.Count - 1; i >= 0; i--)
             {
-                var container = piece.GetComponentInChildren<Container>();
-                if (container != null && IsUsable(container, playerId) && !s_cache.Contains(container))
-                    s_cache.Add(container);
+                if (ChestContent.Refresh(s_cache[i], s_tracks[i], ChestAudit.FindReason)) continue;
+                s_cache.RemoveAt(i);
+                s_tracks.RemoveAt(i);
+                s_index.Invalidate();
             }
-            s_cache.Sort((a, b) => Vector3.Distance(center, a.transform.position)
-                .CompareTo(Vector3.Distance(center, b.transform.position)));
-            s_cacheCenter = center;
-            s_cacheTime = Time.time;
-            s_cacheRange = range;
+            SearchTimings.Found(start);
             return s_cache;
         }
 
-        private static bool IsUsable(Container container, long playerId)
+        private static void Rebuild(Vector3 center, float range)
         {
-            var nview = container.m_nview;
-            if (nview == null || !nview.IsValid() || container.GetInventory() == null) return false;
-            if (container.m_privacy != Container.PrivacySetting.Public
-                && (container.m_piece == null || !container.CheckAccess(playerId))) return false;
-            if (container.m_checkGuardStone && !PrivateArea.CheckAccess(container.transform.position, 0f, false, false))
-                return false;
-            if (container.IsInUse() || nview.GetZDO().GetInt(ZDOVars.s_inUse) == 1) return false;
-            if (container.m_wagon != null && container.m_wagon.InUse()) return false;
-            if (ManualChest.ManualChest.IsManual(container)) return false;
+            long start = SearchTimings.Start();
+            int inRange = ChestSearch.Find(center, range, s_found);
+            if (!SameAsCache(s_found))
+            {
+                s_cache.Clear();
+                s_cache.AddRange(s_found);
+                s_tracks.Clear();
+                foreach (var container in s_cache) s_tracks.Add(ChestContent.Track(container));
+                s_index.Invalidate();
+            }
+            s_cacheCenter = center;
+            s_cacheTime = Time.time;
+            s_cacheRange = range;
+            long spent = SearchTimings.Rebuilt(start, ContainerRegistry.Count, inRange, s_cache.Count);
+            SearchCheck.Scan(center, range, s_cache, spent);
+        }
+
+        private static bool SameAsCache(List<Container> chests)
+        {
+            if (chests.Count != s_cache.Count) return false;
+            for (int i = 0; i < chests.Count; i++)
+                if (!ReferenceEquals(chests[i], s_cache[i])) return false;
             return true;
         }
 
-        /// <summary>Number of <paramref name="name"/> in the chests (quality -1: all).</summary>
+        /// <summary>The next <see cref="Find"/> searches again.</summary>
+        public static void ForgetList() => s_cacheTime = -1f;
+
+        /// <summary>An inventory changed (<c>Container.OnContainerChanged</c>): written here, or loaded.</summary>
+        public static void OnContentChanged() => s_index.Invalidate();
+
+        /// <summary>Number of <paramref name="name"/> in the chests (quality -1: all), as <c>Inventory.CountItems</c>.</summary>
         public static int Count(Vector3 center, string name, int quality)
         {
-            int total = 0;
-            foreach (var container in Find(center))
-                total += container.GetInventory().CountItems(name, quality);
+            long start = SearchTimings.Start();
+            List<Container> chests = Find(center);
+            if (!s_index.IsValid(Game.m_worldLevel)) Index(chests);
+            int total = s_index.Count(name, quality);
+            SearchTimings.Counted(start);
+            SearchCheck.Count(chests, s_index, name, quality);
             return total;
+        }
+
+        private static void Index(List<Container> chests)
+        {
+            long start = SearchTimings.Start();
+            s_index.Begin(Game.m_worldLevel);
+            foreach (var container in chests)
+                foreach (ItemDrop.ItemData item in container.GetInventory().GetAllItems())
+                    s_index.Add(item.m_shared.m_name, item.m_quality, item.m_worldLevel, item.m_stack);
+            s_index.End();
+            SearchTimings.Indexed(start);
         }
 
         /// <summary>
@@ -88,11 +123,13 @@ namespace Modomium.Features.CraftFromChests
 
         /// <summary>
         /// Removes up to <paramref name="amount"/> items following <see cref="Plan"/>; returns the remainder and adds the
-        /// actual withdrawals to <paramref name="taken"/> (optional). A chest that is not ours is skipped (counted in the
-        /// remainder): callers check ownership beforehand (<see cref="ChestReservation.EnsureOwned"/>).
+        /// actual withdrawals to <paramref name="taken"/>. A chest that is not ours is skipped (counted in the remainder):
+        /// callers check ownership beforehand (<see cref="ChestReservation.CanConsume"/>).
+        /// <paramref name="action"/>: <see cref="ChestAction"/>.
         /// </summary>
-        public static int Remove(Vector3 center, ItemDrop item, int amount, int itemQuality, List<Pull> taken = null)
+        public static int Remove(Player player, ItemDrop item, int amount, int itemQuality, string action, List<Pull> taken)
         {
+            Vector3 center = player.transform.position;
             var pulls = new List<Pull>();
             int missing = Plan(center, item, amount, itemQuality, pulls);
             string name = item.m_itemData.m_shared.m_name;
@@ -102,12 +139,15 @@ namespace Modomium.Features.CraftFromChests
                 if (!container.m_nview.IsOwner())
                 {
                     Plugin.Log.LogWarning($"CraftFromChests: {container.m_name} not ours at withdrawal, skipped");
+                    ChestAudit.Cancelled(action, "not-ours-at-withdrawal", container, new ItemNeed(name, pull.Amount).ToString());
                     missing += pull.Amount;
                     continue;
                 }
+                var write = new ChestWrite(action, container, player.m_inventory);
                 int n = RemoveFrom(container.GetInventory(), name, pull.Amount, itemQuality);
+                write.End(name, -n, 0);
                 missing += pull.Amount - n;
-                if (n > 0) taken?.Add(new Pull(container, item, n));
+                if (n > 0) taken.Add(new Pull(container, item, n));
                 if (CraftFromChestsConfig.LogPulls.Value)
                     Plugin.Log.LogInfo($"CraftFromChests: {n} × {Localization.instance.Localize(name)} taken from "
                         + $"{container.m_name} at {Vector3.Distance(center, container.transform.position):0.0} m");

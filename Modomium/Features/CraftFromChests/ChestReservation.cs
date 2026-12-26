@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.CraftFromChests
@@ -62,6 +63,7 @@ namespace Modomium.Features.CraftFromChests
             if (player != Player.m_localPlayer) return;
             ExpirePending();
             ReservationLog.Tick();
+            ChestAudit.Tick();
             var target = ReservationTarget.Current(player);
             bool changed = !target.SameAs(s_target);
             if (!changed && Time.time < s_nextPlan) return;
@@ -87,22 +89,46 @@ namespace Modomium.Features.CraftFromChests
         }
 
         /// <summary>
-        /// Every chest of <paramref name="pulls"/> is ours: true. Otherwise requests and holds each of the others, shows
-        /// the vanilla "Someone else is using it" message and returns false: the action is to be cancelled without
-        /// consuming anything, a new try a second later goes through.
+        /// Everything the action needs is there, in chests that are ours: true. Otherwise shows why and returns false: the
+        /// action is to be cancelled before producing or consuming anything. <paramref name="refusal"/>: message to show
+        /// instead (the game's own reason), null for ours. <paramref name="action"/>: <c>ChestAction</c>.
         /// </summary>
-        public static bool EnsureOwned(Player player, List<Pull> pulls, string action)
+        public static bool CanConsume(Player player, PullForecast forecast, string action, string refusal = null)
+        {
+            if (forecast.Missing.Count == 0) return EnsureOwned(player, forecast.Pulls, action, refusal);
+            string missing = string.Join(",", forecast.Missing);
+            Plugin.Log.LogInfo($"CraftFromChests: {action} cancelled, missing {missing}");
+            ChestAudit.Cancelled(action, "shortfall", null, missing);
+            player.Message(MessageHud.MessageType.Center, refusal ?? "$msg_missingrequirement");
+            return false;
+        }
+
+        /// <summary>
+        /// Every chest of <paramref name="pulls"/> is ours: true. Otherwise requests and holds each of the others, shows
+        /// the vanilla "Someone else is using it" message and returns false, a new try a second later goes through.
+        /// </summary>
+        public static bool EnsureOwned(Player player, List<Pull> pulls, string action, string refusal = null)
         {
             bool owned = true;
             foreach (var pull in pulls)
             {
-                if (pull.Chest.m_nview.IsOwner()) continue;
+                bool alive = ChestContent.IsAlive(pull.Chest);
+                if (alive && pull.Chest.m_nview.IsOwner()) continue;
                 owned = false;
+                ChestAudit.Cancelled(action, alive ? "not-ours" : "gone", pull.Chest,
+                    new ItemNeed(pull.Item.m_itemData.m_shared.m_name, pull.Amount).ToString());
+                if (!alive)
+                {
+                    Plugin.Log.LogInfo($"CraftFromChests: {action} cancelled, chest gone");
+                    continue;
+                }
                 RequestNow(pull.Chest);
                 Hold(pull.Chest, RetryHold);
-                Plugin.Log.LogInfo($"CraftFromChests: {action} cancelled, {pull.Chest.m_name} not ours yet (request sent)");
+                float distance = Vector3.Distance(player.transform.position, pull.Chest.transform.position);
+                Plugin.Log.LogInfo($"CraftFromChests: {action} cancelled, {pull.Chest.m_name} at {distance:0.0} m not ours yet "
+                    + $"(owner: {ReservationLog.Describe(pull.Chest.m_nview.GetZDO().GetOwner())})");
             }
-            if (!owned) player.Message(MessageHud.MessageType.Center, "$msg_inuse");
+            if (!owned) player.Message(MessageHud.MessageType.Center, refusal ?? "$msg_inuse");
             return owned;
         }
 

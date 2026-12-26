@@ -5,8 +5,9 @@ using UnityEngine;
 namespace Modomium.Features.SpiritCaller
 {
     /// <summary>
-    /// The summons stop at a distance, and move over when the player touches them. <c>BaseAI.Follow</c> (every tamed follower, 20 times per second, on the owner
-    /// only) is reached only without a target: combat is untouched. Far away, the game's own code runs.
+    /// The summons stop at a distance from the player they follow, and move over when any player touches them.
+    /// <c>BaseAI.Follow</c> (every tamed follower, 20 times per second, on the owner only) is reached only without a
+    /// target: combat is untouched. Far away, the game's own code runs.
     /// </summary>
     [HarmonyPatch(typeof(BaseAI), "Follow", new[] { typeof(GameObject), typeof(float) })]
     internal static class SpiritFollowPatch
@@ -28,20 +29,39 @@ namespace Modomium.Features.SpiritCaller
             if (!SpiritCallerConfig.KeepDistance.Value || !SpiritSummons.IsSummon(__instance.m_nview))
                 return true;
             Character summon = __instance.m_character;
-            Player player = go.GetComponent<Player>();
-            if (player == null || summon.InAttack() || __instance.GetTargetCreature() != null)
+            Player followed = go.GetComponent<Player>();
+            if (followed == null || summon.InAttack() || __instance.GetTargetCreature() != null)
                 return true;
             State state = s_states.GetOrCreateValue(__instance);
-            float gap = Gap(summon, player.transform.position);
+            float gap = Gap(summon, followed.transform.position);
+            Player nearest = Nearest(summon, followed, gap, out float nearestGap);
             SpacingMode previous = state.Mode;
-            state.Mode = FollowSpacing.Next(previous, gap, SpiritCallerConfig.Distance.Value);
+            state.Mode = FollowSpacing.Next(previous, gap, nearestGap, SpiritCallerConfig.Distance.Value);
             if (state.Mode == SpacingMode.Approach)
                 return true;
             if (state.Mode == SpacingMode.Hold)
                 __instance.StopMoving();
             else if (previous != SpacingMode.BackAway || Time.time >= state.NextStep)
-                BackAway(__instance, summon, player, state);
+                BackAway(__instance, summon, nearest, state);
             return false;
+        }
+
+        /// <summary>The player closest to the summon's body: the one it follows, or another one walking into it.</summary>
+        private static Player Nearest(Character summon, Player followed, float followedGap, out float nearestGap)
+        {
+            Player nearest = followed;
+            nearestGap = followedGap;
+            foreach (Player other in Player.GetAllPlayers())
+            {
+                if (other == null || other == followed || other.IsDead())
+                    continue;
+                float gap = Gap(summon, other.transform.position);
+                if (gap >= nearestGap)
+                    continue;
+                nearest = other;
+                nearestGap = gap;
+            }
+            return nearest;
         }
 
         private static float Gap(Character summon, Vector3 point)

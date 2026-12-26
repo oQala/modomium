@@ -31,6 +31,11 @@ namespace Modomium.Tests
             Mode("backing away goes on just past contact", SpacingMode.BackAway, SpacingMode.BackAway, 1f);
             Mode("backing away ends", SpacingMode.Hold, SpacingMode.BackAway, 1.2f);
             Mode("player gone while backing away", SpacingMode.Approach, SpacingMode.BackAway, 5f);
+            Mode("another player in contact", SpacingMode.BackAway, SpacingMode.Hold, 3f, 0.7f);
+            Mode("another player just past contact", SpacingMode.BackAway, SpacingMode.BackAway, 3f, 1f);
+            Mode("another player close", SpacingMode.Hold, SpacingMode.Hold, 3f, 1f);
+            Mode("another player on the way to a far one", SpacingMode.Approach, SpacingMode.Approach, 4f, 0.7f);
+            Mode("pushed too far from the followed player", SpacingMode.Approach, SpacingMode.BackAway, 5f, 0.7f);
         }
 
         private static void RunGap()
@@ -70,9 +75,12 @@ namespace Modomium.Tests
             Check("dead ahead: a side is chosen", 1f, Math.Abs(side));
         }
 
-        private static void Mode(string name, SpacingMode expected, SpacingMode previous, float gap)
+        private static void Mode(string name, SpacingMode expected, SpacingMode previous, float gap) =>
+            Mode(name, expected, previous, gap, gap);
+
+        private static void Mode(string name, SpacingMode expected, SpacingMode previous, float gap, float nearestGap)
         {
-            SpacingMode actual = FollowSpacing.Next(previous, gap, 3f);
+            SpacingMode actual = FollowSpacing.Next(previous, gap, nearestGap, 3f);
             if (actual == expected)
                 return;
             s_failures++;

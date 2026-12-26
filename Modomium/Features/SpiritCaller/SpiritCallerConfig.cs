@@ -18,13 +18,13 @@ namespace Modomium.Features.SpiritCaller
                     null, new SettingLabel("Dismiss with the sit key")));
             KeepDistance = config.Bind("SpiritCaller", "KeepDistance", true,
                 new ConfigDescription("Outside combat, the summons of the Spirit Caller keep their distance from the player they follow, "
-                    + "and step aside when that player walks into them.",
+                    + "and step aside when any player walks into them.",
                     null, new SettingLabel("Summons keep their distance")));
             Distance = config.Bind("SpiritCaller", "Distance", 3f,
                 new ConfigDescription("Distance kept by the summons, in metres, measured from the edge of their body.",
                     new AcceptableValueRange<float>(2f, 8f), new SettingLabel("Distance kept (m)")));
             WalkThrough = config.Bind("SpiritCaller", "WalkThrough", true,
-                new ConfigDescription("When one of your summons blocks your way and cannot move aside, you walk through it.",
+                new ConfigDescription("When a summon, yours or another player's, blocks your way and cannot move aside, you walk through it.",
                     null, new SettingLabel("Walk through a summon in the way")));
         }
     }

@@ -31,14 +31,16 @@ namespace Modomium.Features.SpiritCaller
         /// <summary>Share of the player's direction in a side step: the summon stays ahead of her while moving over.</summary>
         private const float ForwardShare = 0.4f;
 
-        /// <summary>Next mode, with hysteresis: between two thresholds the summon stands still.</summary>
-        public static SpacingMode Next(SpacingMode previous, float gap, float distance)
+        /// <summary>
+        /// Next mode, with hysteresis: between two thresholds the summon stands still. <paramref name="gap"/>: to the
+        /// player it follows; <paramref name="nearestGap"/>: to the nearest player, whoever she is. Catching up with the
+        /// followed player comes first: it moves anyway, and must not be held back by someone standing on its way.
+        /// </summary>
+        public static SpacingMode Next(SpacingMode previous, float gap, float nearestGap, float distance)
         {
-            if (gap < (previous == SpacingMode.BackAway ? ContactEnd : Contact))
-                return SpacingMode.BackAway;
-            if (gap > distance + ApproachStart)
+            if (gap > distance + (previous == SpacingMode.Approach ? ApproachEnd : ApproachStart))
                 return SpacingMode.Approach;
-            return previous == SpacingMode.Approach && gap > distance + ApproachEnd ? SpacingMode.Approach : SpacingMode.Hold;
+            return nearestGap < (previous == SpacingMode.BackAway ? ContactEnd : Contact) ? SpacingMode.BackAway : SpacingMode.Hold;
         }
 
         /// <summary>

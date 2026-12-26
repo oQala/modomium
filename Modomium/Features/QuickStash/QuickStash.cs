@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Modomium.Features.CraftFromChests;
+using Modomium.Features.CraftFromChests.Audit;
 using UnityEngine;
 
 namespace Modomium.Features.QuickStash
@@ -30,9 +31,10 @@ namespace Modomium.Features.QuickStash
             foreach (KeyValuePair<Container, int> part in Plan(player, source, item, amount))
             {
                 Container chest = part.Key;
+                int stored = part.Value;
                 if (!chest.m_nview.IsOwner()) QuickStashQueue.Enqueue(source, item, part.Value, chest);
-                else if (!Stash(gui, source, item, part.Value, chest)) continue;
-                handled += part.Value;
+                else stored = Stash(gui, source, item, part.Value, chest);
+                handled += stored;
             }
             if (handled == 0) return false;
             if (handled < amount)
@@ -43,25 +45,41 @@ namespace Modomium.Features.QuickStash
             return true;
         }
 
-        /// <summary>Transfer to a chest we own, vanilla effect and flight; false if the transfer fails (nothing moved).</summary>
-        internal static bool Stash(InventoryGui gui, Inventory source, ItemDrop.ItemData item, int amount, Container chest)
+        /// <summary>
+        /// Transfer to a chest we own of what it can hold now, its content being refreshed just before (ownership may have
+        /// arrived with the other player's changes); vanilla effect and flight. Returns the amount stored.
+        /// </summary>
+        internal static int Stash(InventoryGui gui, Inventory source, ItemDrop.ItemData item, int amount, Container chest)
         {
+            if (!ChestContent.Refresh(chest, ChestAudit.StashReason) || !chest.m_nview.IsOwner()) return 0;
+            amount = Mathf.Min(Mathf.Min(amount, item.m_stack), Room(chest.GetInventory(), item));
+            if (amount <= 0) return 0;
             Player player = Player.m_localPlayer;
-            Vector3 from = InventoryGui.IsVisible() ? CellWorldPoint(gui, source, item, player) : player.GetCenterPoint();
+            Vector3 from = player.GetCenterPoint();
+            SafeEffect.Run("stash flight origin", () => { if (InventoryGui.IsVisible()) from = CellWorldPoint(gui, source, item, player); });
             if (source == player.GetInventory() && amount >= item.m_stack)
             {
                 player.RemoveEquipAction(item);
                 player.UnequipItem(item);
             }
-            if (!Transfer(chest.GetInventory(), source, item, amount)) return false;
+            var write = new ChestWrite(ChestAction.Stash, chest, source);
+            bool moved = Transfer(chest.GetInventory(), source, item, amount);
+            write.End(item.m_shared.m_name, moved ? amount : 0, moved ? -amount : 0);
+            if (!moved) return 0;
+            SafeEffect.Run("stash effect", () => ShowStashed(gui, player, item, amount, from, chest));
+            return amount;
+        }
+
+        /// <summary>Log, vanilla sound, flight here and at the other players'.</summary>
+        private static void ShowStashed(InventoryGui gui, Player player, ItemDrop.ItemData item, int amount, Vector3 from, Container chest)
+        {
             float distance = Vector3.Distance(player.transform.position, chest.transform.position);
             Plugin.Log.LogInfo($"QuickStash: {amount} × {Name(item)} → {chest.m_name} at {distance:0.0} m");
             gui.m_moveItemEffects.Create(gui.transform.position, Quaternion.identity);
             ItemDrop prefab = item.m_dropPrefab != null ? item.m_dropPrefab.GetComponent<ItemDrop>() : null;
-            if (prefab == null) return true;
+            if (prefab == null) return;
             ItemFlight.ItemFlight.LaunchToChest(prefab, amount, from, chest);
             ItemFlight.FlightBroadcast.SendToChest(player, prefab, amount, chest);
-            return true;
         }
 
         /// <summary>

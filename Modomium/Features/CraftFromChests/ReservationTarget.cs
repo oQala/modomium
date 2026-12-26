@@ -71,9 +71,9 @@ namespace Modomium.Features.CraftFromChests
             switch (m_subject)
             {
                 case Recipe recipe:
-                    return PullPlan.PredictRecipe(player, recipe, m_detail as ItemDrop.ItemData, 1);
+                    return PullPlan.PredictRecipe(player, recipe, m_detail as ItemDrop.ItemData, 1)?.Pulls;
                 case Piece piece:
-                    return PullPlan.PredictPiece(player, piece);
+                    return PullPlan.PredictPiece(player, piece)?.Pulls;
                 case MonoBehaviour consumer when !FuelFromChests.IsFull(consumer, (ItemDrop)m_detail):
                     var pulls = new List<Pull>();
                     return FuelFromChests.PlanOne(player, (ItemDrop)m_detail, pulls) ? pulls : null;
