@@ -8,6 +8,6 @@ namespace Modomium.Tests
             + SleepQuorumTests.Run() + VrWindowMathTests.Run() + OpenXrTests.Run() + EffectKeyListTests.Run()
             + PasswordAttemptTests.Run() + VrAutoStartTests.Run() + AoMeasuresTests.Run() + PerfBenchTests.Run()
             + LangTableTests.Run() + NumberFormatTests.Run() + HardeningTests.Run() + ChestSafetyTests.Run()
-            + ChestSearchTests.Run();
+            + ChestSearchTests.Run() + RequestLedgerTests.Run() + StashRulesTests.Run();
     }
 }

@@ -76,12 +76,13 @@ namespace Modomium.Features.CraftFromChests.SelfTest
             }
             foreach (object step in Queue()) yield return step;
             foreach (object step in Control()) yield return step;
+            foreach (object step in new StashWaitScenarios(m_bench, m_act, this).Steps()) yield return step;
         }
 
-        private int Between(int low, int high) => m_random.Next(low, high + 1);
+        public int Between(int low, int high) => m_random.Next(low, high + 1);
 
         /// <summary>A wrong total or an exception of the mod is a failed round; a setup problem goes up and stops the test.</summary>
-        private bool Try(Action round)
+        public bool Try(Action round)
         {
             try
             {
@@ -97,7 +98,7 @@ namespace Modomium.Features.CraftFromChests.SelfTest
             }
         }
 
-        private void Report(string name, int count)
+        public void Report(string name, int count)
         {
             Scenarios++;
             if (m_wrong > 0) Failed++;
@@ -106,7 +107,7 @@ namespace Modomium.Features.CraftFromChests.SelfTest
             m_first = null;
         }
 
-        private static void Require(bool ok, string otherwise)
+        public static void Require(bool ok, string otherwise)
         {
             if (!ok) throw new TestFailure(otherwise);
         }
@@ -192,19 +193,12 @@ namespace Modomium.Features.CraftFromChests.SelfTest
         private void Filled(int round)
         {
             int room = round % 3 == 0 ? 0 : Between(1, 20), tooMuch = Between(1, 20);
-            int stack = m_bench.Items.Ingredient.m_itemData.m_shared.m_maxStackSize;
-            int full = m_bench.Chest.m_width * m_bench.Chest.m_height * stack;
             m_bench.Start(Between(5, 30));
-            m_bench.Receive(m_bench.Chest, hers =>
-            {
-                hers.RemoveAll();
-                for (int left = full - room; left > 0; left -= stack)
-                    hers.AddItem(TestItems.New(m_bench.Items.Ingredient, Math.Min(stack, left)));
-            });
+            m_bench.FillUp(m_bench.Chest, room);
             ItemDrop.ItemData item = m_bench.GiveToPlayer(room + tooMuch);
             if (round % 2 == 0) m_act.Stash(item, room + tooMuch);
             else m_act.StashInto(m_bench.Chest, item, room + tooMuch);
-            m_bench.ExpectTotals(full, tooMuch, 0);
+            m_bench.ExpectTotals(m_bench.Capacity, tooMuch, 0);
         }
 
         private void SeveralChests(int round)

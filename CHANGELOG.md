@@ -2,6 +2,11 @@
 
 Release notes for players: a bold title, a colon, one sentence, then the name of the config section in parentheses. Within a release, most important first. The same notes in French go to CHANGELOG.fr.md, under the same version headings: the release notes hold both, and the in-game update window shows the French ones when the game is in French.
 
+## 1.2.1
+
+- **Quick stash waits for the chest**: instead of a false "Someone else is using it", for example just after a portal, the item waits in its slot, dimmed, and leaves by itself as soon as the game hands you the chest, within 15 seconds; Ctrl + click again cancels (QuickStash).
+- **"Someone else is using it" only when it is true**: crafting, building or refuelling from a chest the game has not handed you yet now says that the chest is synchronising (CraftFromChests).
+
 ## 1.2.0
 
 - **Safer chests with several players**: when someone else has just changed a chest, its up-to-date content is now read before taking from it, storing into it or opening it, where items could be lost or duplicated before (CraftFromChests, QuickStash).

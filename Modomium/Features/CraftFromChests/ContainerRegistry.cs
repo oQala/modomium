@@ -51,18 +51,21 @@ namespace Modomium.Features.CraftFromChests
         {
             found.Clear();
             s_all.RemoveAll(container => container == null);
-            foreach (Container container in s_all)
-            {
-                container.GetComponentsInParent(true, s_carriers);
-                foreach (Piece piece in s_carriers)
-                {
-                    if (piece.m_myListIndex < 0 || piece.gameObject.layer == Piece.s_ghostLayer
-                        || !(Vector3.Distance(center, piece.transform.position) < range)) continue;
-                    // The piece may be inactive, or carry another container first
-                    if (piece.GetComponentInChildren<Container>() == container) found.Add(new ChestCandidate(container, piece));
-                }
-            }
+            foreach (Container container in s_all) AddInRange(container, center, range, found);
             found.Sort((a, b) => a.Piece.m_myListIndex.CompareTo(b.Piece.m_myListIndex));
+        }
+
+        /// <summary>The same for a single container: adds it to <paramref name="found"/> if it is in range.</summary>
+        public static void AddInRange(Container container, Vector3 center, float range, List<ChestCandidate> found)
+        {
+            container.GetComponentsInParent(true, s_carriers);
+            foreach (Piece piece in s_carriers)
+            {
+                if (piece.m_myListIndex < 0 || piece.gameObject.layer == Piece.s_ghostLayer
+                    || !(Vector3.Distance(center, piece.transform.position) < range)) continue;
+                // The piece may be inactive, or carry another container first
+                if (piece.GetComponentInChildren<Container>() == container) found.Add(new ChestCandidate(container, piece));
+            }
         }
 
         /// <summary>Hot reload.</summary>

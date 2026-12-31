@@ -74,6 +74,22 @@ namespace Modomium.Features.CraftFromChests
             return true;
         }
 
+        /// <summary>
+        /// Chests a stash may go to, nearest first, contents fresh. Searched again on each call (a click is rare, and the list
+        /// of <see cref="Find"/> may be 0.5 s old); includes those without an owner, which the stash waits for: otherwise the
+        /// click would drop the item on the ground just after arriving in a base another player has left.
+        /// </summary>
+        public static List<Container> FindToStash(Vector3 center)
+        {
+            var chests = new List<Container>();
+            ChestSearch.Find(center, CraftFromChestsConfig.Range.Value, chests, canWait: true);
+            chests.RemoveAll(chest => !ChestContent.Refresh(chest, ChestAudit.StashReason));
+            return chests;
+        }
+
+        /// <summary>Whether a chest chosen earlier can still be used, as of this very frame (<see cref="ChestSearch.Check"/>).</summary>
+        public static ChestUse Check(Container chest, Vector3 center) => ChestSearch.Check(chest, center, CraftFromChestsConfig.Range.Value);
+
         /// <summary>The next <see cref="Find"/> searches again.</summary>
         public static void ForgetList() => s_cacheTime = -1f;
 

@@ -114,6 +114,19 @@ namespace Modomium.Features.CraftFromChests.SelfTest
             else hers.RemoveItem(Ingredient, -delta);
         });
 
+        /// <summary>What one chest can hold of the ingredient.</summary>
+        public int Capacity => Chest.m_width * Chest.m_height * StackSize;
+
+        private int StackSize => Items.Ingredient.m_itemData.m_shared.m_maxStackSize;
+
+        /// <summary>She fills the chest with the ingredient, up to <paramref name="room"/> less than it can hold.</summary>
+        public void FillUp(Container chest, int room) => Receive(chest, hers =>
+        {
+            hers.RemoveAll();
+            for (int left = Capacity - room; left > 0; left -= StackSize)
+                hers.AddItem(TestItems.New(Items.Ingredient, Mathf.Min(StackSize, left)));
+        });
+
         public void GiveToStranger(Container chest) => chest.m_nview.GetZDO().SetOwner(Stranger);
 
         public void GiveBack(Container chest) => chest.m_nview.GetZDO().SetOwner(ZDOMan.GetSessionID());

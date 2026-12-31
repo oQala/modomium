@@ -6,7 +6,8 @@ namespace Modomium.Features.QuickStash
     /// <summary>
     /// Inventory open, Ctrl + click on an item with no chest open and no stack in hand: stored in the suitable nearby
     /// chest (vanilla effect played, vanilla skipped), possibly deferred until its ownership is received; otherwise the
-    /// game keeps control. Dragging still means "drop".
+    /// game keeps control. Dragging still means "drop". On an item already waiting for its chest: cancelled, a chest open
+    /// or not.
     /// </summary>
     internal static class QuickStashPatch
     {
@@ -17,8 +18,8 @@ namespace Modomium.Features.QuickStash
             private static bool Prefix(InventoryGui __instance, InventoryGrid grid, ItemDrop.ItemData item, InventoryGrid.Modifier mod)
             {
                 if (mod != InventoryGrid.Modifier.Move || !QuickStash.Active()) return true;
-                if (__instance.m_currentContainer != null || __instance.m_dragGo != null) return true;
-                if (item == null || item.m_shared.m_questItem) return true;
+                if (item == null || item.m_shared.m_questItem || __instance.m_dragGo != null) return true;
+                if (__instance.m_currentContainer != null) return !QuickStashQueue.CancelByClick(item);
                 return !QuickStash.TryStash(__instance, grid.GetInventory(), item, item.m_stack);
             }
         }

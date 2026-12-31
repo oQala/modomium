@@ -2,6 +2,11 @@
 
 Notes de version pour les joueurs, en français : les mêmes entrées que CHANGELOG.md, sous les mêmes titres de version. Un titre en gras, deux-points, une phrase, puis le nom de la section de configuration entre parenthèses. Dans une version, le plus important d'abord.
 
+## 1.2.1
+
+- **Le rangement rapide attend le coffre** : au lieu d'un faux « Utilisé par quelqu'un d'autre », par exemple juste après un portail, l'objet attend dans sa case, grisé, et part tout seul dès que le jeu vous confie le coffre, dans les 15 secondes ; un nouveau Ctrl + clic annule (QuickStash).
+- **« Utilisé par quelqu'un d'autre » seulement quand c'est vrai** : fabriquer, construire ou alimenter un feu depuis un coffre que le jeu ne vous a pas encore confié indique maintenant que le coffre est en cours de synchronisation (CraftFromChests).
+
 ## 1.2.0
 
 - **Coffres plus sûrs à plusieurs** : quand quelqu'un d'autre vient de modifier un coffre, son contenu à jour est maintenant lu avant d'y prendre, d'y ranger ou de l'ouvrir, alors que des objets pouvaient jusque-là être perdus ou dupliqués (CraftFromChests, QuickStash).

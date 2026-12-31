@@ -15,6 +15,9 @@
     <Compile Include="../Modomium/Features/CraftFromChests/WithdrawalPlan.cs" Link="CraftFromChests/WithdrawalPlan.cs" />
     <Compile Include="../Modomium/Features/CraftFromChests/ContentStamp.cs" Link="CraftFromChests/ContentStamp.cs" />
     <Compile Include="../Modomium/Features/CraftFromChests/StockIndex.cs" Link="CraftFromChests/StockIndex.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/RequestLedger.cs" Link="CraftFromChests/RequestLedger.cs" />
+    <Compile Include="../Modomium/Features/CraftFromChests/ChestUse.cs" Link="CraftFromChests/ChestUse.cs" />
+    <Compile Include="../Modomium/Features/QuickStash/StashRules.cs" Link="QuickStash/StashRules.cs" />
     <Compile Include="../Modomium/Features/CraftFromChests/Audit/ListDifference.cs" Link="CraftFromChests/ListDifference.cs" />
     <Compile Include="../Modomium/Features/CraftFromChests/Audit/ItemCounts.cs" Link="CraftFromChests/ItemCounts.cs" />
     <Compile Include="../Modomium/Features/CraftFromChests/Audit/WriteConflict.cs" Link="CraftFromChests/WriteConflict.cs" />

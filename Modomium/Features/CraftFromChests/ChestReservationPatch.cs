@@ -13,14 +13,22 @@ namespace Modomium.Features.CraftFromChests
     [HarmonyPatch(typeof(Container), "RPC_OpenResponse", new System.Type[] { typeof(long), typeof(bool) })]
     internal static class ChestReservationResponsePatch
     {
-        private static bool Prefix(Container __instance, bool granted) => !ChestReservation.OnOpenResponse(__instance, granted);
+        /// <param name="uid">Session of the player who answers.</param>
+        private static bool Prefix(Container __instance, long uid, bool granted) =>
+            !ChestReservation.OnOpenResponse(__instance, uid, granted);
     }
 
-    /// <summary>A real click on a reserved chest: the answer must open the window.</summary>
+    /// <summary>
+    /// A real click on a chest: the answer must open the window. Prefix: for a chest of ours, it arrives during the call.
+    /// Key held: the game sends nothing.
+    /// </summary>
     [HarmonyPatch(typeof(Container), "Interact", new System.Type[] { typeof(Humanoid), typeof(bool), typeof(bool) })]
     internal static class ChestReservationInteractPatch
     {
-        private static void Prefix(Container __instance) => ChestReservation.OnInteract(__instance);
+        private static void Prefix(Container __instance, bool hold)
+        {
+            if (!hold) ChestReservation.OnInteract(__instance);
+        }
     }
 
     /// <summary>

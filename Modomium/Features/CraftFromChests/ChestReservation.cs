@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Modomium.Features.CraftFromChests.Audit;
+using Modomium.I18n;
 using UnityEngine;
 
 namespace Modomium.Features.CraftFromChests
@@ -10,41 +11,29 @@ namespace Modomium.Features.CraftFromChests
     /// the owner refuses if the chest is open on her side, otherwise sends her fresh version of the ZDO, gives up
     /// ownership and answers "granted". Never taken by force: with two simultaneous writers, one write is lost (the
     /// server ignores a data revision it has already seen). A chest without an owner, or whose owner left, is reassigned
-    /// by the server (<c>ZDOMan.ReleaseNearbyZDOS</c>). The "granted" answer may arrive before the ZDO: only
-    /// <c>IsOwner()</c> counts.
+    /// by the server (<c>ZDOMan.ReleaseNearbyZDOS</c>): nothing to request, only to wait (<see cref="OwnerPresence"/>). The
+    /// "granted" answer may arrive before the ZDO: only <c>IsOwner()</c> counts. Silence is not a refusal: the owner may be
+    /// loading, or have just lost the chest.
     /// Early reservation (CraftFromChests option): only the chests the next action would draw from
     /// (<see cref="ReservationTarget"/>: selected recipe, hammer piece, aimed fire), requested as soon as that action
     /// changes, then every 2 s; reserving every chest in range made their ownership bounce between two nearby players.
-    /// The answer is swallowed (no window), late ones included; log: <see cref="ReservationLog"/>.
+    /// The answer is swallowed (no window), however late (<see cref="RequestLedger"/>); log: <see cref="ReservationLog"/>.
     /// Hold (<see cref="Hold"/>): a held chest we own refuses the requests of others (crafting bar running, pending
     /// stash), like an open chest in vanilla.
     /// </summary>
     internal static class ChestReservation
     {
-        private const float RequestInterval = 2f;
+        /// <summary>Between two requests for the same purpose.</summary>
+        public const float RequestInterval = 2f;
         /// <summary>Plan of the target recomputed at most this often while the target does not change (chests emptied, filled).</summary>
         private const float PlanInterval = 0.25f;
-        private const float PendingTimeout = 1f;
-        private const float LateResponseWindow = 5f;
+        /// <summary>A refusal says that the chest is in use for that long.</summary>
+        private const float RefusalMemory = 5f;
         /// <summary>Hold set after a local refusal: the player's next try finds the chest still hers, without blocking the other one for long.</summary>
         private const float RetryHold = 1.5f;
 
-        /// <summary>Request sent: when, and to which owner (the one at the time, targeted by <c>InvokeRPC</c>).</summary>
-        private readonly struct Request
-        {
-            public readonly float Time;
-            public readonly long Owner;
-
-            public Request(float time, long owner)
-            {
-                Time = time;
-                Owner = owner;
-            }
-        }
-
-        private static readonly Dictionary<Container, Request> s_pending = new Dictionary<Container, Request>();
-        /// <summary>Requests left unanswered in time: a late answer is still ours (swallowed).</summary>
-        private static readonly Dictionary<Container, Request> s_late = new Dictionary<Container, Request>();
+        /// <summary>Requests without an answer, by chest.</summary>
+        private static readonly Dictionary<Container, RequestLedger> s_ledgers = new Dictionary<Container, RequestLedger>();
         private static readonly Dictionary<Container, float> s_refusedAt = new Dictionary<Container, float>();
         private static readonly Dictionary<Container, float> s_heldUntil = new Dictionary<Container, float>();
         private static readonly List<Container> s_expired = new List<Container>();
@@ -55,13 +44,13 @@ namespace Modomium.Features.CraftFromChests
         private static float s_nextRequest;
 
         /// <summary>
-        /// Every frame of the local player: expires unanswered requests, then reserves the chests of the current target,
+        /// Every frame of the local player: follows the requests in flight, then reserves the chests of the current target,
         /// at once when it changes or a chest enters its plan, otherwise every 2 s.
         /// </summary>
         public static void Tick(Player player)
         {
             if (player != Player.m_localPlayer) return;
-            ExpirePending();
+            FollowRequests();
             ReservationLog.Tick();
             ChestAudit.Tick();
             var target = ReservationTarget.Current(player);
@@ -78,14 +67,27 @@ namespace Modomium.Features.CraftFromChests
             s_planned.AddRange(s_nextPlanned);
         }
 
-        /// <summary>Requests ownership at once, unless we already have it, a request is in flight or nobody holds it.</summary>
-        public static void RequestNow(Container container)
+        /// <summary>
+        /// Requests ownership at once, unless we already have it, a request is in flight, the player has just clicked on the
+        /// chest, or nobody can answer (no owner, or she left). True if the request was sent.
+        /// </summary>
+        public static bool RequestNow(Container container)
         {
             var nview = container != null ? container.m_nview : null;
-            if (nview == null || !nview.IsValid() || nview.IsOwner() || !nview.HasOwner()) return;
-            if (s_pending.ContainsKey(container)) return;
-            s_pending[container] = new Request(Time.time, nview.GetZDO().GetOwner());
+            if (nview == null || !nview.IsValid() || nview.IsOwner()) return false;
+            long owner = nview.GetZDO().GetOwner();
+            if (!OwnerPresence.MayAnswer(owner)) return false;
+            RequestLedger ledger = LedgerOf(container);
+            if (!ledger.CanRequest(Time.time)) return false;
+            ledger.Sent(Time.time, owner);
             nview.InvokeRPC("RPC_RequestOpen", Game.instance.GetPlayerProfile().GetPlayerID());
+            return true;
+        }
+
+        private static RequestLedger LedgerOf(Container container)
+        {
+            if (!s_ledgers.TryGetValue(container, out RequestLedger ledger)) s_ledgers[container] = ledger = new RequestLedger();
+            return ledger;
         }
 
         /// <summary>
@@ -104,18 +106,21 @@ namespace Modomium.Features.CraftFromChests
         }
 
         /// <summary>
-        /// Every chest of <paramref name="pulls"/> is ours: true. Otherwise requests and holds each of the others, shows
-        /// the vanilla "Someone else is using it" message and returns false, a new try a second later goes through.
+        /// Every chest of <paramref name="pulls"/> is ours: true. Otherwise requests and holds each of the others, says why
+        /// (vanilla "Someone else is using it" only if someone does) and returns false: a new try a moment later goes
+        /// through.
         /// </summary>
         public static bool EnsureOwned(Player player, List<Pull> pulls, string action, string refusal = null)
         {
-            bool owned = true;
+            bool owned = true, inUse = false;
             foreach (var pull in pulls)
             {
                 bool alive = ChestContent.IsAlive(pull.Chest);
                 if (alive && pull.Chest.m_nview.IsOwner()) continue;
                 owned = false;
-                ChestAudit.Cancelled(action, alive ? "not-ours" : "gone", pull.Chest,
+                bool taken = alive && IsTaken(pull.Chest);
+                inUse |= taken;
+                ChestAudit.Cancelled(action, taken ? "in-use" : alive ? "not-ours" : "gone", pull.Chest,
                     new ItemNeed(pull.Item.m_itemData.m_shared.m_name, pull.Amount).ToString());
                 if (!alive)
                 {
@@ -125,16 +130,27 @@ namespace Modomium.Features.CraftFromChests
                 RequestNow(pull.Chest);
                 Hold(pull.Chest, RetryHold);
                 float distance = Vector3.Distance(player.transform.position, pull.Chest.transform.position);
-                Plugin.Log.LogInfo($"CraftFromChests: {action} cancelled, {pull.Chest.m_name} at {distance:0.0} m not ours yet "
-                    + $"(owner: {ReservationLog.Describe(pull.Chest.m_nview.GetZDO().GetOwner())})");
+                Plugin.Log.LogInfo($"CraftFromChests: {action} cancelled, {pull.Chest.m_name} at {distance:0.0} m "
+                    + (taken ? "in use" : "not ours yet") + $" (owner: {ReservationLog.Describe(pull.Chest.m_nview.GetZDO().GetOwner())})");
             }
-            if (!owned) player.Message(MessageHud.MessageType.Center, refusal ?? "$msg_inuse");
-            return owned;
+            if (owned) return true;
+            // i18n: short message in the centre of the screen when crafting, building or refuelling is refused because the
+            // game has not handed a nearby chest over to the player yet; trying again a moment later works
+            string message = inUse ? "$msg_inuse" : L.T("Chest synchronising, try again");
+            player.Message(MessageHud.MessageType.Center, refusal ?? message);
+            return false;
         }
 
-        /// <summary>Refusal received for this chest since <paramref name="since"/> (answer to one of our requests).</summary>
+        /// <summary>Known to be used by someone else: refused lately, or open on her side.</summary>
+        private static bool IsTaken(Container container) =>
+            RefusedSince(container, Time.time - RefusalMemory) || container.m_nview.GetZDO().GetInt(ZDOVars.s_inUse) == 1;
+
+        /// <summary>Refusal received for this chest since <paramref name="since"/>.</summary>
         public static bool RefusedSince(Container container, float since) =>
             s_refusedAt.TryGetValue(container, out float at) && at >= since;
+
+        /// <summary>The owner said no.</summary>
+        internal static void NoteRefusal(Container container) => s_refusedAt[container] = Time.time;
 
         /// <summary>Holds the chest for <paramref name="seconds"/> seconds (extends a shorter hold).</summary>
         public static void Hold(Container container, float seconds)
@@ -146,49 +162,38 @@ namespace Modomium.Features.CraftFromChests
         public static bool IsHeld(Container container) =>
             s_heldUntil.TryGetValue(container, out float until) && Time.time < until;
 
-        private static void ExpirePending()
+        private static void FollowRequests()
         {
-            RedirectPending();
             s_expired.Clear();
-            foreach (var pair in s_pending)
-                if (pair.Key == null || Time.time - pair.Value.Time > PendingTimeout) s_expired.Add(pair.Key);
-            foreach (var container in s_expired)
+            foreach (var pair in s_ledgers)
             {
-                Request request = s_pending[container];
-                s_pending.Remove(container);
-                if (container == null) continue;
-                s_late[container] = request;
-                ReservationLog.Silent(container, PendingTimeout, request.Owner);
+                bool alive = pair.Key != null && pair.Key.m_nview.IsValid();
+                if (alive && pair.Value.Pending) FollowPending(pair.Key, pair.Value);
+                if (!alive || pair.Value.Expire(Time.time)) s_expired.Add(pair.Key);
             }
-            s_expired.Clear();
-            foreach (var pair in s_late)
-                if (pair.Key == null || Time.time > pair.Value.Time + PendingTimeout + LateResponseWindow) s_expired.Add(pair.Key);
-            foreach (var container in s_expired) s_late.Remove(container);
+            foreach (var container in s_expired) s_ledgers.Remove(container);
             Prune(s_heldUntil, 0f);
-            Prune(s_refusedAt, LateResponseWindow);
+            Prune(s_refusedAt, RefusalMemory);
         }
 
         /// <summary>
         /// Chest passed to someone else while our request was waiting: the former owner ignores it (<c>RPC_RequestOpen</c>
         /// does nothing once she no longer owns it, never an answer, even late, as seen in logs), so the request is
-        /// sent again at once to the new owner instead of waiting for the timeout. Now ours or without an owner: nothing
-        /// left to wait for. The old request becomes late: if the former owner answered it anyway (race with her handover),
-        /// the answer is swallowed, not opened.
+        /// sent again at once to the new owner instead of waiting for the timeout.
         /// </summary>
-        private static void RedirectPending()
+        private static void FollowPending(Container container, RequestLedger ledger)
         {
-            s_expired.Clear();
-            foreach (var pair in s_pending)
-                if (pair.Key != null && pair.Key.m_nview.IsValid() && pair.Key.m_nview.GetZDO().GetOwner() != pair.Value.Owner)
-                    s_expired.Add(pair.Key);
-            foreach (var container in s_expired)
+            RequestLedger.Request request = ledger.Last;
+            bool ours = container.m_nview.IsOwner();
+            if (!ours && container.m_nview.GetZDO().GetOwner() != request.Owner)
             {
-                s_late[container] = s_pending[container];
-                s_pending.Remove(container);
-                if (container.m_nview.IsOwner() || !container.m_nview.HasOwner()) continue;
-                RequestNow(container);
-                ReservationLog.Redirected();
+                ledger.StopWaiting();
+                if (RequestNow(container)) ReservationLog.Redirected();
+                return;
             }
+            if (Time.time - request.Time <= RequestLedger.PendingSeconds) return;
+            ledger.StopWaiting();
+            if (!ours) ReservationLog.Silent(container, RequestLedger.PendingSeconds, request.Owner);
         }
 
         /// <summary>Removes the entries of destroyed objects or whose deadline (+ <paramref name="keep"/>) has passed.</summary>
@@ -201,42 +206,31 @@ namespace Modomium.Features.CraftFromChests
         }
 
         /// <summary>
-        /// Answer to one of our requests, pending or recently expired: consumed (true); otherwise a real click (false).
-        /// An answer consumes only one entry: two requests in flight (resent after an owner change) may get two
-        /// answers, both swallowed.
+        /// Answer to an open request, received from <paramref name="sender"/>: true if it is to one of ours (swallowed),
+        /// false if the game must handle it (<see cref="RequestLedger"/>).
         /// </summary>
-        public static bool OnOpenResponse(Container container, bool granted)
+        public static bool OnOpenResponse(Container container, long sender, bool granted)
         {
-            bool late = false;
-            if (s_pending.TryGetValue(container, out Request request)) s_pending.Remove(container);
-            else
-            {
-                if (!s_late.TryGetValue(container, out request)) return false;
-                s_late.Remove(container);
-                late = true;
-            }
+            if (!granted) NoteRefusal(container);
+            if (!s_ledgers.TryGetValue(container, out RequestLedger ledger)
+                || !ledger.TakeAnswer(Time.time, sender, out RequestLedger.Request request, out bool late)) return false;
             float delay = Time.time - request.Time;
             if (granted) ReservationLog.Granted(container, delay, late);
-            else
-            {
-                s_refusedAt[container] = Time.time;
-                ReservationLog.Refused(container, delay);
-            }
+            else ReservationLog.Refused(container, delay);
             return true;
         }
 
-        /// <summary>A real click on the chest: its answer must open the window.</summary>
+        /// <summary>A real click on the chest, just before its request leaves: its answer must open the window.</summary>
         public static void OnInteract(Container container)
         {
-            s_pending.Remove(container);
-            s_late.Remove(container);
+            if (container.m_nview != null && container.m_nview.IsValid())
+                LedgerOf(container).Clicked(Time.time, container.m_nview.GetZDO().GetOwner());
         }
 
         /// <summary>Hot reload.</summary>
         public static void Unload()
         {
-            s_pending.Clear();
-            s_late.Clear();
+            s_ledgers.Clear();
             s_refusedAt.Clear();
             s_heldUntil.Clear();
             s_planned.Clear();

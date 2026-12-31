@@ -10,10 +10,12 @@ namespace Modomium.Features.QuickStash
     /// farthest among <see cref="NearbyChests"/> (each gets what fits, the rest stays in the inventory), transfer through
     /// <c>Inventory.AddItem(ItemData)</c> (the slot is then chosen by ChestFill), a reverse flight from the inventory slot
     /// to each chest (ItemFlight). We only write to a chest we own: otherwise its ownership is requested and its share
-    /// waits (<see cref="QuickStashQueue"/>).
+    /// waits (<see cref="QuickStashQueue"/>). Clicking again on a waiting item cancels it.
     /// </summary>
     internal static class QuickStash
     {
+        public const string FullMessage = "$msg_itsfull";
+
         public static bool Active() =>
             QuickStashConfig.Enabled.Value && Player.m_localPlayer != null && !Player.m_localPlayer.IsTeleporting();
 
@@ -26,35 +28,46 @@ namespace Modomium.Features.QuickStash
         {
             Player player = Player.m_localPlayer;
             if (source == null || item == null || amount <= 0 || !source.ContainsItem(item)) return false;
-            if (QuickStashQueue.Contains(item)) return true;
+            if (QuickStashQueue.CancelByClick(item)) return true;
             int handled = 0;
-            foreach (KeyValuePair<Container, int> part in Plan(player, source, item, amount))
+            var toRequest = new List<KeyValuePair<Container, int>>();
+            foreach (KeyValuePair<Container, int> part in Plan(source, item, amount, null))
             {
-                Container chest = part.Key;
-                int stored = part.Value;
-                if (!chest.m_nview.IsOwner()) QuickStashQueue.Enqueue(source, item, part.Value, chest);
-                else stored = Stash(gui, source, item, part.Value, chest);
-                handled += stored;
+                if (part.Key.m_nview.IsOwner()) handled += Stash(gui, source, item, part.Value, part.Key);
+                else
+                {
+                    toRequest.Add(part);
+                    handled += part.Value;
+                }
             }
+            if (toRequest.Count > 0) Enqueue(new StashWait(player, source, item), toRequest);
             if (handled == 0) return false;
             if (handled < amount)
             {
                 Plugin.Log.LogInfo($"QuickStash: chests full, {amount - handled} × {Name(item)} left in the inventory");
-                Full();
+                player.Message(MessageHud.MessageType.Center, FullMessage);
             }
             return true;
         }
 
+        private static void Enqueue(StashWait wait, List<KeyValuePair<Container, int>> parts)
+        {
+            foreach (KeyValuePair<Container, int> part in parts) wait.Add(part.Key, part.Value);
+            QuickStashQueue.Enqueue(wait);
+        }
+
         /// <summary>
         /// Transfer to a chest we own of what it can hold now, its content being refreshed just before (ownership may have
-        /// arrived with the other player's changes); vanilla effect and flight. Returns the amount stored.
+        /// arrived with the other player's changes); vanilla effect and flight. Nothing is written to a chest that is no
+        /// longer usable, even ours: outside our active area someone else may believe it hers. Returns the amount stored.
         /// </summary>
         internal static int Stash(InventoryGui gui, Inventory source, ItemDrop.ItemData item, int amount, Container chest)
         {
+            Player player = Player.m_localPlayer;
             if (!ChestContent.Refresh(chest, ChestAudit.StashReason) || !chest.m_nview.IsOwner()) return 0;
+            if (NearbyChests.Check(chest, player.transform.position) != ChestUse.Usable) return 0;
             amount = Mathf.Min(Mathf.Min(amount, item.m_stack), Room(chest.GetInventory(), item));
             if (amount <= 0) return 0;
-            Player player = Player.m_localPlayer;
             Vector3 from = player.GetCenterPoint();
             SafeEffect.Run("stash flight origin", () => { if (InventoryGui.IsVisible()) from = CellWorldPoint(gui, source, item, player); });
             if (source == player.GetInventory() && amount >= item.m_stack)
@@ -84,17 +97,19 @@ namespace Modomium.Features.QuickStash
 
         /// <summary>
         /// Shares of the stack per chest: chests already holding the item (source inventory excluded), nearest first, each
-        /// with what fits; the sum may be less than <paramref name="amount"/>.
+        /// with what fits; the sum may be less than <paramref name="amount"/>. <paramref name="wait"/>: the wait these shares
+        /// are for, null on a click; chests it ruled out are skipped, and what it already plans to store counts as stored.
         /// </summary>
-        private static List<KeyValuePair<Container, int>> Plan(Player player, Inventory source, ItemDrop.ItemData item, int amount)
+        internal static List<KeyValuePair<Container, int>> Plan(Inventory source, ItemDrop.ItemData item, int amount, StashWait wait)
         {
             var plan = new List<KeyValuePair<Container, int>>();
-            foreach (Container chest in NearbyChests.Find(player.transform.position))
+            foreach (Container chest in NearbyChests.FindToStash(Player.m_localPlayer.transform.position))
             {
                 if (amount <= 0) break;
+                if (wait != null && wait.RuledOut.Contains(chest)) continue;
                 Inventory inventory = chest.GetInventory();
                 if (inventory == source || !inventory.ContainsItemByName(item.m_shared.m_name)) continue;
-                int part = Mathf.Min(amount, Room(inventory, item));
+                int part = Mathf.Min(amount, Room(inventory, item) - (wait != null ? wait.Planned(chest) : 0));
                 if (part <= 0) continue;
                 plan.Add(new KeyValuePair<Container, int>(chest, part));
                 amount -= part;
@@ -119,8 +134,6 @@ namespace Modomium.Features.QuickStash
             }
             return room;
         }
-
-        internal static void Full() => Player.m_localPlayer.Message(MessageHud.MessageType.Center, "$msg_itsfull");
 
         internal static string Name(ItemDrop.ItemData item) => Localization.instance.Localize(item.m_shared.m_name);
 
